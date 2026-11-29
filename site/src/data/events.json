@@ -1,27 +1,7 @@
 {
-  "updatedAt": "2026-11-29T15:50:28.010Z",
+  "updatedAt": "2026-11-29T18:41:50.137Z",
   "windowDays": 14,
   "items": [
-    {
-      "title": "Be Like Blippi Tour",
-      "summary": "Join Blippi and Meekah for a live, interactive adventure that encourages kids to move, play, and discover just like Blippi. This exciting new production features high-energy music, engaging activities, and plenty of surprises along the way. Families will enjoy fan-favourite songs including \"The Excavator Song,\" \"Monster Truck,\" \"Dino Dance,\" and \"Curious Like Me,\" while singing, dancing, and learning together.",
-      "venue": "Living Arts Centre",
-      "url": "https://www.visitmississauga.ca/event/be-like-blippi-tour/",
-      "start": "2026-11-29T14:00:00.000Z",
-      "end": "2026-11-29T18:00:00.000Z",
-      "source": "Visit Mississauga",
-      "sourceUrl": "https://www.visitmississauga.ca/events/"
-    },
-    {
-      "title": "The Perfect Bite",
-      "summary": "The Perfect Bite , presented by Secret City in collaboration with Netflix , brings its sold-out murder mystery dinner experience to Mississauga, inspired by the thrilling world of Netflix's Glass Onion: A Knives Out Mystery. Step into an exclusive culinary event hosted by acclaimed Chef Maribelle Moore , where a delicious four-course meal quickly becomes the scene of a gripping mystery . Interact with live actors, uncover secrets, and become part of the story as the evening unfolds around you.",
-      "venue": "Hyatt Place, Luxe Convention Centre",
-      "url": "https://www.visitmississauga.ca/event/the-perfect-bite-16/",
-      "start": "2026-11-29T18:00:00.000Z",
-      "end": "2026-11-29T18:00:00.000Z",
-      "source": "Visit Mississauga",
-      "sourceUrl": "https://www.visitmississauga.ca/events/"
-    },
     {
       "title": "Preserving Seasonal Food: Quick Pickling Workshop",
       "summary": "Learn the fast-pickle method to reduce food waste, boost flavor, and enjoy fresh-tasting produce!",
@@ -119,6 +99,16 @@
       "url": "https://www.visitmississauga.ca/event/8th-annual-family-jingle-mingle/",
       "start": "2026-12-13T10:00:00.000Z",
       "end": "2026-12-13T20:00:00.000Z",
+      "source": "Visit Mississauga",
+      "sourceUrl": "https://www.visitmississauga.ca/events/"
+    },
+    {
+      "title": "The Perfect Bite",
+      "summary": "The Perfect Bite , presented by Secret City in collaboration with Netflix , brings its sold-out murder mystery dinner experience to Mississauga, inspired by the thrilling world of Netflix's Glass Onion: A Knives Out Mystery. Step into an exclusive culinary event hosted by acclaimed Chef Maribelle Moore , where a delicious four-course meal quickly becomes the scene of a gripping mystery . Interact with live actors, uncover secrets, and become part of the story as the evening unfolds around you.",
+      "venue": "Hyatt Place, Luxe Convention Centre",
+      "url": "https://www.visitmississauga.ca/event/the-perfect-bite-18/",
+      "start": "2026-12-13T18:00:00.000Z",
+      "end": "2026-12-13T18:00:00.000Z",
       "source": "Visit Mississauga",
       "sourceUrl": "https://www.visitmississauga.ca/events/"
     }
