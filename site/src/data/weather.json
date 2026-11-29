@@ -1,27 +1,27 @@
 {
-  "updatedAt": "2026-11-29T07:50:20.367Z",
+  "updatedAt": "2026-11-29T11:50:03.990Z",
   "source": "Open-Meteo",
   "sourceUrl": "https://open-meteo.com/",
   "current": {
     "temp": 4,
-    "feelsLike": 2,
-    "text": "Clear",
-    "icon": "☀️"
+    "feelsLike": 1,
+    "text": "Overcast",
+    "icon": "☁️"
   },
   "days": [
     {
       "date": "2026-11-29",
-      "max": 9,
-      "min": 2,
-      "precipChance": 99,
+      "max": 10,
+      "min": 3,
+      "precipChance": 89,
       "text": "Light rain",
       "icon": "🌦️"
     },
     {
       "date": "2026-11-30",
       "max": 8,
-      "min": 2,
-      "precipChance": 98,
+      "min": 0,
+      "precipChance": 97,
       "text": "Rain",
       "icon": "🌧️"
     },
@@ -51,10 +51,10 @@
     },
     {
       "date": "2026-12-04",
-      "max": 9,
-      "min": 5,
-      "precipChance": 56,
-      "text": "Light rain",
+      "max": 8,
+      "min": 4,
+      "precipChance": 70,
+      "text": "Drizzle",
       "icon": "🌦️"
     }
   ]

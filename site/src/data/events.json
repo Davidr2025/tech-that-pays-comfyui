@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-11-29T07:50:04.055Z",
+  "updatedAt": "2026-11-29T11:50:03.910Z",
   "windowDays": 14,
   "items": [
     {
@@ -109,6 +109,16 @@
       "url": "https://www.visitmississauga.ca/event/the-pottery-hut-presents-ceramic-holiday-market/",
       "start": "2026-12-12T10:00:00.000Z",
       "end": "2026-12-12T17:00:00.000Z",
+      "source": "Visit Mississauga",
+      "sourceUrl": "https://www.visitmississauga.ca/events/"
+    },
+    {
+      "title": "8th Annual Family Jingle & Mingle",
+      "summary": "The 8th Annual Family Jingle & Mingle is a volunteer-run holiday fundraiser on Sunday, December 13, 2026, from 10 AM to 8 PM at Amazing Fun Park in Mississauga. Families can meet The Grinch, Santa and Mrs. Claus, enjoy live entertainment including a magician and interactive activities. Shop the holiday marketplace including 15+ local vendors with free gift wrapping for purchases made with our vendors. 95. Families can enjoy glow-in-the dark rides, a ball pit, virtual reality, games and so much more.",
+      "venue": "Amazing Fun Park",
+      "url": "https://www.visitmississauga.ca/event/8th-annual-family-jingle-mingle/",
+      "start": "2026-12-13T10:00:00.000Z",
+      "end": "2026-12-13T20:00:00.000Z",
       "source": "Visit Mississauga",
       "sourceUrl": "https://www.visitmississauga.ca/events/"
     }
