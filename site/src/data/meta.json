@@ -1,9 +1,9 @@
 {
-  "updatedAt": "2026-12-01T11:51:21.580Z",
+  "updatedAt": "2026-12-01T15:50:32.785Z",
   "results": {
     "news": true,
     "events": true,
-    "weather": false,
+    "weather": true,
     "sports": false,
     "places": false
   }
