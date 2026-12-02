@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-02T13:53:33.788Z",
+  "updatedAt": "2026-12-02T17:50:28.586Z",
   "windowDays": 14,
   "items": [
     {
@@ -111,6 +111,16 @@
       "end": "2026-12-13T18:00:00.000Z",
       "source": "Visit Mississauga",
       "sourceUrl": "https://www.visitmississauga.ca/events/"
+    },
+    {
+      "title": "Midday Melodies: Kuné Quartet",
+      "summary": "Recharge your mind and soul with a cozy midday concert series - your perfect lunch hour escape.",
+      "venue": "Maker Stage, Hazel McCallion Central Library",
+      "url": "https://www.eventbrite.ca/e/midday-melodies-kune-quartet-tickets-2000456741966",
+      "start": "2026-12-16T17:00:00.000Z",
+      "end": "2026-12-16T18:00:00.000Z",
+      "source": "Eventbrite",
+      "sourceUrl": "https://www.eventbrite.ca/"
     }
   ]
 }
