@@ -1,17 +1,7 @@
 {
-  "updatedAt": "2026-12-02T21:50:34.857Z",
+  "updatedAt": "2026-12-03T01:51:05.478Z",
   "windowDays": 14,
   "items": [
-    {
-      "title": "Preserving Seasonal Food: Quick Pickling Workshop",
-      "summary": "Learn the fast-pickle method to reduce food waste, boost flavor, and enjoy fresh-tasting produce!",
-      "venue": "Hazel McCallion Central Library (Kitchen, Level 4)",
-      "url": "https://www.eventbrite.ca/e/preserving-seasonal-food-quick-pickling-workshop-tickets-2005025266546",
-      "start": "2026-12-02T23:30:00.000Z",
-      "end": "2026-12-03T01:00:00.000Z",
-      "source": "Eventbrite",
-      "sourceUrl": "https://www.eventbrite.ca/"
-    },
     {
       "title": "Mississauga Festival of Trees: Holiday Market",
       "summary": "Discover the unique holiday treasures at the stunning Small Arms Inspection Building, with delightful Holiday Market! Featuring 80+ local artisan and culinary vendors, this market promises a festive experience for all.",
@@ -121,6 +111,16 @@
       "end": "2026-12-16T18:00:00.000Z",
       "source": "Eventbrite",
       "sourceUrl": "https://www.eventbrite.ca/"
+    },
+    {
+      "title": "Elvis – The Wonderful World Of Christmas",
+      "summary": "Internationally acclaimed Elvis tribute artist Steve Michaels brings the timeless music and charisma of Elvis Presley to the stage for a festive holiday performance. Enjoy an evening filled with iconic hits, fan favourites, and beloved seasonal classics that capture the spirit of the King of Rock ‘n’ Roll. Celebrate the most wonderful time of the year with a show full of holiday cheer, nostalgia, and unforgettable entertainment.",
+      "venue": "Meadowvale Theatre",
+      "url": "https://www.visitmississauga.ca/event/elvis-the-wonderful-world-of-christmas/",
+      "start": "2026-12-16T19:30:00.000Z",
+      "end": "2026-12-16T19:30:00.000Z",
+      "source": "Visit Mississauga",
+      "sourceUrl": "https://www.visitmississauga.ca/events/"
     }
   ]
 }
