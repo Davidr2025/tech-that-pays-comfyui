@@ -1,27 +1,7 @@
 {
-  "updatedAt": "2026-12-05T15:50:27.404Z",
+  "updatedAt": "2026-12-05T18:47:14.547Z",
   "windowDays": 14,
   "items": [
-    {
-      "title": "Our Favorite Things — The Christmas Edit",
-      "summary": "Our Favorite Things — The Christmas Edit , presented by The Craft Show, is coming to Meadowvale for a one-day holiday shopping event featuring a carefully curated collection of independent makers, artisans, food businesses and small brands. \"Our Favorite Things\" is thoughtfully curated to create an enjoyable Christmas shopping experience with variety across categories and fewer repetitive products.",
-      "venue": "Meadowvale Community Church",
-      "url": "https://www.visitmississauga.ca/event/our-favorite-things-the-christmas-edit/",
-      "start": "2026-12-05T11:00:00.000Z",
-      "end": "2026-12-05T16:00:00.000Z",
-      "source": "Visit Mississauga",
-      "sourceUrl": "https://www.visitmississauga.ca/events/"
-    },
-    {
-      "title": "Needle Felting: Fluffy Sheep Ornament",
-      "summary": "Get into the winter holiday season and learn the art of needle felting, a magical craft where you transform soft wool into adorable, whimsical creations. Join fibre artist Cathy Disbrow as she shows you how to use special needles to turn wool into a sweet, fluffy sheep. Every participant will leave with a charming woolly keepsake ready to hang as an ornament or display on a tabletop. Materials are included in the price. You get 2 felting needles and wool. Foam felting pads are provided for participants to use during the workshop.",
-      "venue": "Small Arms Inspection Building",
-      "url": "https://www.visitmississauga.ca/event/needle-felting-fluffy-sheep-ornament/",
-      "start": "2026-12-05T13:30:00.000Z",
-      "end": "2026-12-05T16:30:00.000Z",
-      "source": "Visit Mississauga",
-      "sourceUrl": "https://www.visitmississauga.ca/events/"
-    },
     {
       "title": "Begin With Breath: Morning Yoga",
       "summary": "Synchronized Flow begins with a calming meditation, followed by a mindful Vinyasa Slow Flow featuring a series of asanas designed to build strength, balance, flexibility, and presence. The session concludes with nourishing Yin postures that encourage deep release and relaxation.",
@@ -121,6 +101,26 @@
       "end": "2026-12-13T20:00:00.000Z",
       "source": "Visit Mississauga",
       "sourceUrl": "https://www.visitmississauga.ca/events/"
+    },
+    {
+      "title": "The Perfect Bite",
+      "summary": "The Perfect Bite , presented by Secret City in collaboration with Netflix , brings its sold-out murder mystery dinner experience to Mississauga, inspired by the thrilling world of Netflix's Glass Onion: A Knives Out Mystery. Step into an exclusive culinary event hosted by acclaimed Chef Maribelle Moore , where a delicious four-course meal quickly becomes the scene of a gripping mystery . Interact with live actors, uncover secrets, and become part of the story as the evening unfolds around you.",
+      "venue": "Hyatt Place, Luxe Convention Centre",
+      "url": "https://www.visitmississauga.ca/event/the-perfect-bite-18/",
+      "start": "2026-12-13T18:00:00.000Z",
+      "end": "2026-12-13T18:00:00.000Z",
+      "source": "Visit Mississauga",
+      "sourceUrl": "https://www.visitmississauga.ca/events/"
+    },
+    {
+      "title": "Midday Melodies: Kuné Quartet",
+      "summary": "Recharge your mind and soul with a cozy midday concert series - your perfect lunch hour escape.",
+      "venue": "Maker Stage, Hazel McCallion Central Library",
+      "url": "https://www.eventbrite.ca/e/midday-melodies-kune-quartet-tickets-2000456741966",
+      "start": "2026-12-16T17:00:00.000Z",
+      "end": "2026-12-16T18:00:00.000Z",
+      "source": "Eventbrite",
+      "sourceUrl": "https://www.eventbrite.ca/"
     }
   ]
 }
