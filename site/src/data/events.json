@@ -1,17 +1,7 @@
 {
-  "updatedAt": "2026-12-04T23:50:35.672Z",
+  "updatedAt": "2026-12-05T03:39:44.141Z",
   "windowDays": 14,
   "items": [
-    {
-      "title": "Mississauga Festival of Trees: Holiday Market",
-      "summary": "Discover the unique holiday treasures at the stunning Small Arms Inspection Building, with delightful Holiday Market! Featuring 80+ local artisan and culinary vendors, this market promises a festive experience for all.",
-      "venue": "Small Arms Inspection Building",
-      "url": "https://www.visitmississauga.ca/event/mississauga-festival-of-trees-holiday-market/",
-      "start": "2026-12-04T17:30:00.000Z",
-      "end": "2026-12-06T17:00:00.000Z",
-      "source": "Visit Mississauga",
-      "sourceUrl": "https://www.visitmississauga.ca/events/"
-    },
     {
       "title": "Cedar Tea Circle",
       "summary": "The Cedar Tea Circle is an Indigenous community and educational gathering focused on brewing and sharing cedar tea, made from the boughs or leaves of the sacred cedar tree, while exploring storytelling, connection, and traditional healing practices. Participants are invited to join the circle to share tea, learn about cultural teachings, and experience a reflective environment facilitated by Carissa, who will guide the session and share cedar teachings. Attendees will receive a mug to keep, along with a jar of cedar tea to enjoy at home.",
@@ -119,6 +109,16 @@
       "url": "https://www.visitmississauga.ca/event/leveling-up-your-mocktail-skills-mixology-for-a-creative-cause/",
       "start": "2026-12-11T19:30:00.000Z",
       "end": "2026-12-11T21:00:00.000Z",
+      "source": "Visit Mississauga",
+      "sourceUrl": "https://www.visitmississauga.ca/events/"
+    },
+    {
+      "title": "The Pottery Hut Presents: Ceramic Holiday Market",
+      "summary": "Discover the creativity of local makers at The Pottery Hut’s Ceramic Holiday Market . This festive event brings together talented ceramic artists showcasing a beautiful selection of handcrafted pottery, home décor, ornaments, tableware, and unique gifts. Whether you're searching for the perfect present or looking to add something special to your own collection, you'll find thoughtfully made pieces created with care, craftsmanship, and heart.",
+      "venue": "The Pottery Hut",
+      "url": "https://www.visitmississauga.ca/event/the-pottery-hut-presents-ceramic-holiday-market/",
+      "start": "2026-12-12T10:00:00.000Z",
+      "end": "2026-12-12T17:00:00.000Z",
       "source": "Visit Mississauga",
       "sourceUrl": "https://www.visitmississauga.ca/events/"
     }
