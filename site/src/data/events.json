@@ -1,17 +1,7 @@
 {
-  "updatedAt": "2026-12-05T07:50:14.238Z",
+  "updatedAt": "2026-12-05T11:50:14.674Z",
   "windowDays": 14,
   "items": [
-    {
-      "title": "Cedar Tea Circle",
-      "summary": "The Cedar Tea Circle is an Indigenous community and educational gathering focused on brewing and sharing cedar tea, made from the boughs or leaves of the sacred cedar tree, while exploring storytelling, connection, and traditional healing practices. Participants are invited to join the circle to share tea, learn about cultural teachings, and experience a reflective environment facilitated by Carissa, who will guide the session and share cedar teachings. Attendees will receive a mug to keep, along with a jar of cedar tea to enjoy at home.",
-      "venue": "Small Arms Inspection Building",
-      "url": "https://www.visitmississauga.ca/event/cedar-tea-circle/",
-      "start": "2026-12-05T09:15:00.000Z",
-      "end": "2026-12-05T10:15:00.000Z",
-      "source": "Visit Mississauga",
-      "sourceUrl": "https://www.visitmississauga.ca/events/"
-    },
     {
       "title": "Our Favorite Things — The Christmas Edit",
       "summary": "Our Favorite Things — The Christmas Edit , presented by The Craft Show, is coming to Meadowvale for a one-day holiday shopping event featuring a carefully curated collection of independent makers, artisans, food businesses and small brands. \"Our Favorite Things\" is thoughtfully curated to create an enjoyable Christmas shopping experience with variety across categories and fewer repetitive products.",
@@ -119,6 +109,16 @@
       "url": "https://www.visitmississauga.ca/event/the-pottery-hut-presents-ceramic-holiday-market/",
       "start": "2026-12-12T10:00:00.000Z",
       "end": "2026-12-12T17:00:00.000Z",
+      "source": "Visit Mississauga",
+      "sourceUrl": "https://www.visitmississauga.ca/events/"
+    },
+    {
+      "title": "8th Annual Family Jingle & Mingle",
+      "summary": "The 8th Annual Family Jingle & Mingle is a volunteer-run holiday fundraiser on Sunday, December 13, 2026, from 10 AM to 8 PM at Amazing Fun Park in Mississauga. Families can meet The Grinch, Santa and Mrs. Claus, enjoy live entertainment including a magician and interactive activities. Shop the holiday marketplace including 15+ local vendors with free gift wrapping for purchases made with our vendors. 95. Families can enjoy glow-in-the dark rides, a ball pit, virtual reality, games and so much more.",
+      "venue": "Amazing Fun Park",
+      "url": "https://www.visitmississauga.ca/event/8th-annual-family-jingle-mingle/",
+      "start": "2026-12-13T10:00:00.000Z",
+      "end": "2026-12-13T20:00:00.000Z",
       "source": "Visit Mississauga",
       "sourceUrl": "https://www.visitmississauga.ca/events/"
     }
