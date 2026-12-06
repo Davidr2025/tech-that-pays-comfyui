@@ -1,17 +1,7 @@
 {
-  "updatedAt": "2026-12-06T07:50:16.684Z",
+  "updatedAt": "2026-12-06T11:51:02.546Z",
   "windowDays": 14,
   "items": [
-    {
-      "title": "Begin With Breath: Morning Yoga",
-      "summary": "Synchronized Flow begins with a calming meditation, followed by a mindful Vinyasa Slow Flow featuring a series of asanas designed to build strength, balance, flexibility, and presence. The session concludes with nourishing Yin postures that encourage deep release and relaxation.",
-      "venue": "Small Arms Inspection Building",
-      "url": "https://www.visitmississauga.ca/event/begin-with-breath-morning-yoga/",
-      "start": "2026-12-06T09:15:00.000Z",
-      "end": "2026-12-06T10:15:00.000Z",
-      "source": "Visit Mississauga",
-      "sourceUrl": "https://www.visitmississauga.ca/events/"
-    },
     {
       "title": "Handmade Felt Decorations Workshop",
       "summary": "Celebrate the magic of the holiday season with a cozy and creative hand-embroidery workshop! In this hands-on session, participants will learn simple embroidery techniques to create beautiful, handmade holiday felt decorations. Using colourful threads, festive designs, and a little creativity, you’ll stitch your own unique ornaments to decorate your holiday tree, add a personal touch to your seasonal décor, or give as heartfelt handmade gifts to family and friends.",
@@ -121,6 +111,16 @@
       "end": "2026-12-16T18:00:00.000Z",
       "source": "Eventbrite",
       "sourceUrl": "https://www.eventbrite.ca/"
+    },
+    {
+      "title": "Elvis – The Wonderful World Of Christmas",
+      "summary": "Internationally acclaimed Elvis tribute artist Steve Michaels brings the timeless music and charisma of Elvis Presley to the stage for a festive holiday performance. Enjoy an evening filled with iconic hits, fan favourites, and beloved seasonal classics that capture the spirit of the King of Rock ‘n’ Roll. Celebrate the most wonderful time of the year with a show full of holiday cheer, nostalgia, and unforgettable entertainment.",
+      "venue": "Meadowvale Theatre",
+      "url": "https://www.visitmississauga.ca/event/elvis-the-wonderful-world-of-christmas/",
+      "start": "2026-12-16T19:30:00.000Z",
+      "end": "2026-12-16T19:30:00.000Z",
+      "source": "Visit Mississauga",
+      "sourceUrl": "https://www.visitmississauga.ca/events/"
     }
   ]
 }
