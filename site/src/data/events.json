@@ -1,27 +1,7 @@
 {
-  "updatedAt": "2026-12-06T15:50:02.652Z",
+  "updatedAt": "2026-12-06T18:44:02.530Z",
   "windowDays": 14,
   "items": [
-    {
-      "title": "Winter Glow-Up: Clarifying Face Mask",
-      "summary": "Learn how to mix and make your own clarifying face mask using all natural ingredients. Participants will learn how to create a face mask with bentonite clay (for clarifying), rosewater (for soothing), and a blend of essential oils that leave the skin feeling revived and fragrant. Treat yourself to this winter glow-up workshop and make it even more enjoyable by bringing along a friend or partner!",
-      "venue": "Small Arms Inspection Building",
-      "url": "https://www.visitmississauga.ca/event/winter-glow-up-clarifying-face-mask/",
-      "start": "2026-12-06T16:00:00.000Z",
-      "end": "2026-12-06T17:00:00.000Z",
-      "source": "Visit Mississauga",
-      "sourceUrl": "https://www.visitmississauga.ca/events/"
-    },
-    {
-      "title": "The Perfect Bite",
-      "summary": "The Perfect Bite , presented by Secret City in collaboration with Netflix , brings its sold-out murder mystery dinner experience to Mississauga, inspired by the thrilling world of Netflix's Glass Onion: A Knives Out Mystery. Step into an exclusive culinary event hosted by acclaimed Chef Maribelle Moore , where a delicious four-course meal quickly becomes the scene of a gripping mystery . Interact with live actors, uncover secrets, and become part of the story as the evening unfolds around you.",
-      "venue": "Hyatt Place, Luxe Convention Centre",
-      "url": "https://www.visitmississauga.ca/event/the-perfect-bite-17/",
-      "start": "2026-12-06T18:00:00.000Z",
-      "end": "2026-12-06T18:00:00.000Z",
-      "source": "Visit Mississauga",
-      "sourceUrl": "https://www.visitmississauga.ca/events/"
-    },
     {
       "title": "Preserving Seasonal Food: Quick Pickling Workshop",
       "summary": "Learn the fast-pickle method to reduce food waste, boost flavor, and enjoy fresh-tasting produce!",
@@ -119,6 +99,26 @@
       "url": "https://www.visitmississauga.ca/event/movies-at-the-hub-fantastic-mr-fox/",
       "start": "2026-12-17T19:15:00.000Z",
       "end": "2026-12-17T21:30:00.000Z",
+      "source": "Visit Mississauga",
+      "sourceUrl": "https://www.visitmississauga.ca/events/"
+    },
+    {
+      "title": "Holiday Soul with Mississauga Symphony Orchestra",
+      "summary": "Experience the magic of the season with Holiday Soul , a festive evening where beloved Christmas classics are reimagined with the energy, passion, and soul of R&B. On December 18 , award-winning entertainer Sean Jones joins the Mississauga Symphony Orchestra , his dynamic 7-piece band, and special guests Juno Award winner Divine Brown and Order of Canada recipient Jackie Richardson for an unforgettable holiday celebration at the Living Arts Centre .",
+      "venue": "Living Arts Centre",
+      "url": "https://www.visitmississauga.ca/event/holiday-soul-with-mississauga-symphony-orchestra/",
+      "start": "2026-12-18T20:00:00.000Z",
+      "end": "2026-12-18T22:30:00.000Z",
+      "source": "Visit Mississauga",
+      "sourceUrl": "https://www.visitmississauga.ca/events/"
+    },
+    {
+      "title": "World Universal Asia – CASA Runway",
+      "summary": "World Universal Asia & CASA Runway takes centre stage at Meadowvale Theatre on December 19, 2026, for a vibrant showcase of fashion, culture, and personal achievement. Featuring contestants from diverse backgrounds alongside collections from emerging and established designers, the evening highlights creativity, confidence, and cultural pride.",
+      "venue": "Meadowvale Theatre",
+      "url": "https://www.visitmississauga.ca/event/world-universal-asia-casa-runway/",
+      "start": "2026-12-19T17:00:00.000Z",
+      "end": "2026-12-19T20:00:00.000Z",
       "source": "Visit Mississauga",
       "sourceUrl": "https://www.visitmississauga.ca/events/"
     }
