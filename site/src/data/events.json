@@ -1,27 +1,7 @@
 {
-  "updatedAt": "2026-12-06T11:51:02.546Z",
+  "updatedAt": "2026-12-06T15:50:02.652Z",
   "windowDays": 14,
   "items": [
-    {
-      "title": "Handmade Felt Decorations Workshop",
-      "summary": "Celebrate the magic of the holiday season with a cozy and creative hand-embroidery workshop! In this hands-on session, participants will learn simple embroidery techniques to create beautiful, handmade holiday felt decorations. Using colourful threads, festive designs, and a little creativity, you’ll stitch your own unique ornaments to decorate your holiday tree, add a personal touch to your seasonal décor, or give as heartfelt handmade gifts to family and friends.",
-      "venue": "Small Arms Inspection Building",
-      "url": "https://www.visitmississauga.ca/event/handmade-felt-decorations-workshop/",
-      "start": "2026-12-06T10:45:00.000Z",
-      "end": "2026-12-06T12:45:00.000Z",
-      "source": "Visit Mississauga",
-      "sourceUrl": "https://www.visitmississauga.ca/events/"
-    },
-    {
-      "title": "Winter Wonders",
-      "summary": "Discover the wonders of winter wildlife! Join the Toronto Region Conservation Authority (TRCA) for a fascinating educational experience where you'll learn how wildlife survive chilly weather and how to recognize their tracks and signs. Age range: Recommended for families, and individuals 6 years and older. Parents and guardians must accompany their child. ABOUT TRCA Toronto and Region Conservation Authority (TRCA) is one of 36 Conservation Authorities in Ontario.",
-      "venue": "Small Arms Inspection Building",
-      "url": "https://www.visitmississauga.ca/event/winter-wonders/",
-      "start": "2026-12-06T13:30:00.000Z",
-      "end": "2026-12-06T15:00:00.000Z",
-      "source": "Visit Mississauga",
-      "sourceUrl": "https://www.visitmississauga.ca/events/"
-    },
     {
       "title": "Winter Glow-Up: Clarifying Face Mask",
       "summary": "Learn how to mix and make your own clarifying face mask using all natural ingredients. Participants will learn how to create a face mask with bentonite clay (for clarifying), rosewater (for soothing), and a blend of essential oils that leave the skin feeling revived and fragrant. Treat yourself to this winter glow-up workshop and make it even more enjoyable by bringing along a friend or partner!",
@@ -119,6 +99,26 @@
       "url": "https://www.visitmississauga.ca/event/elvis-the-wonderful-world-of-christmas/",
       "start": "2026-12-16T19:30:00.000Z",
       "end": "2026-12-16T19:30:00.000Z",
+      "source": "Visit Mississauga",
+      "sourceUrl": "https://www.visitmississauga.ca/events/"
+    },
+    {
+      "title": "Indoor Composting with Vermicompost",
+      "summary": "Learn about indoor composting with vermicompost!",
+      "venue": "Port Credit Library",
+      "url": "https://www.eventbrite.ca/e/indoor-composting-with-vermicompost-tickets-2001086902794",
+      "start": "2026-12-16T22:30:00.000Z",
+      "end": "2026-12-17T00:00:00.000Z",
+      "source": "Eventbrite",
+      "sourceUrl": "https://www.eventbrite.ca/"
+    },
+    {
+      "title": "Movies at the Hub: Fantastic Mr. Fox",
+      "summary": "Catch a screening of Fantastic Mr. Fox (2009) as part of Movies at the Hub, a community film series that brings people together through great movies and shared experiences. Based on Roald Dahl's beloved novel and directed by Wes Anderson, this witty stop-motion adventure follows the clever Mr. Fox as one last daring heist sparks an unforgettable showdown with three determined farmers. Filled with humour, heart, and stunning animation, it's a film the whole family can enjoy.",
+      "venue": "Small Arms Inspection Building",
+      "url": "https://www.visitmississauga.ca/event/movies-at-the-hub-fantastic-mr-fox/",
+      "start": "2026-12-17T19:15:00.000Z",
+      "end": "2026-12-17T21:30:00.000Z",
       "source": "Visit Mississauga",
       "sourceUrl": "https://www.visitmississauga.ca/events/"
     }
