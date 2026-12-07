@@ -234,6 +234,33 @@
       "source": "City of Mississauga",
       "sourceUrl": "https://www.mississauga.ca/events-and-attractions/parks/lake-wabukayne/",
       "tag": "Free · Trail"
+    },
+    {
+      "title": "Spend an afternoon at Marie Curtis Park",
+      "summary": "A waterfront park where Etobicoke Creek meets Lake Ontario, straddling the Mississauga and Toronto border near Lakeview. Hurricane Hazel's 1954 flooding destroyed dozens of homes and cottages that once stood on the site, and the park opened in 1959 on the cleared land, named for Marie Curtis, the first elected Reeve of the Village of Long Branch. A beach, splash pad, playground and picnic areas line the shore, with trails connecting to the Mississauga side's Jim Tovey Lakeview Conservation Area along the Waterfront Trail.",
+      "venue": "Marie Curtis Park, Lakeview",
+      "url": "https://www.toronto.ca/data/parks/prd/facilities/complex/6/index.html",
+      "source": "City of Toronto",
+      "sourceUrl": "https://www.toronto.ca/data/parks/prd/facilities/complex/6/index.html",
+      "tag": "Free · Waterfront"
+    },
+    {
+      "title": "Walk out to the water at J.J. Plaus Park",
+      "summary": "A small waterfront park beside the Port Credit Harbour Marina, built on land reclaimed from Lake Ontario by landfill in 1955, originally intended for a warehouse and dry dock that were never built. Named for John Joseph Plaus, a Port Credit town councillor from 1959 until his death in 1966, the park offers a waterfront pathway leading right to the water's edge. It stays open daily from dawn until 11 p.m.",
+      "venue": "J.J. Plaus Park, 18 Stavebank Road South, Port Credit",
+      "url": "https://mississauga.ca/events-and-attractions/parks/j-j-plaus-park",
+      "source": "City of Mississauga",
+      "sourceUrl": "https://mississauga.ca/events-and-attractions/parks/j-j-plaus-park",
+      "tag": "Free · Waterfront"
+    },
+    {
+      "title": "Visit the Raymond Moriyama-designed Burnhamthorpe Library",
+      "summary": "One of Mississauga's oldest and largest library branches, opened on October 3, 1976 and designed by Raymond Moriyama, the architect behind the Toronto Reference Library and the Canadian War Museum. The branch on Dixie Road underwent a renovation in 2011 and remains free to enter and use, like every branch in the Mississauga Library System.",
+      "venue": "Burnhamthorpe Library, 3650 Dixie Road",
+      "url": "https://www.mississauga.ca/library/locations/burnhamthorpe-library/",
+      "source": "Mississauga Library System",
+      "sourceUrl": "https://www.mississauga.ca/library/locations/burnhamthorpe-library/",
+      "tag": "Free · Indoor"
     }
   ]
 }
