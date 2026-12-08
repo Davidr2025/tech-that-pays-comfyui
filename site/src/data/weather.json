@@ -1,22 +1,14 @@
 {
-  "updatedAt": "2026-12-08T03:49:52.457Z",
+  "updatedAt": "2026-12-08T07:50:20.117Z",
   "source": "Open-Meteo",
   "sourceUrl": "https://open-meteo.com/",
   "current": {
-    "temp": 1,
+    "temp": 0,
     "feelsLike": -4,
     "text": "Clear",
     "icon": "☀️"
   },
   "days": [
-    {
-      "date": "2026-12-07",
-      "max": 13,
-      "min": 0,
-      "precipChance": 76,
-      "text": "Rain",
-      "icon": "🌧️"
-    },
     {
       "date": "2026-12-08",
       "max": 6,
@@ -29,7 +21,7 @@
       "date": "2026-12-09",
       "max": 5,
       "min": 0,
-      "precipChance": 3,
+      "precipChance": 4,
       "text": "Overcast",
       "icon": "☁️"
     },
@@ -38,24 +30,32 @@
       "max": 7,
       "min": 2,
       "precipChance": 20,
-      "text": "Overcast",
-      "icon": "☁️"
+      "text": "Light drizzle",
+      "icon": "🌦️"
     },
     {
       "date": "2026-12-11",
-      "max": 6,
+      "max": 7,
       "min": 2,
       "precipChance": 20,
-      "text": "Overcast",
-      "icon": "☁️"
+      "text": "Light drizzle",
+      "icon": "🌦️"
     },
     {
       "date": "2026-12-12",
-      "max": 5,
+      "max": 6,
       "min": 1,
       "precipChance": 0,
-      "text": "Partly cloudy",
-      "icon": "⛅"
+      "text": "Light drizzle",
+      "icon": "🌦️"
+    },
+    {
+      "date": "2026-12-13",
+      "max": 8,
+      "min": 5,
+      "precipChance": 36,
+      "text": "Drizzle",
+      "icon": "🌦️"
     }
   ]
 }
