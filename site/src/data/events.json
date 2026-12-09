@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-09T18:50:20.219Z",
+  "updatedAt": "2026-12-09T22:50:20.732Z",
   "windowDays": 14,
   "items": [
     {
@@ -43,6 +43,46 @@
       "sourceUrl": "https://www.visitmississauga.ca/events/"
     },
     {
+      "title": "Stitch a Snowflake",
+      "summary": "Create your own embroidered snowflake while learning the fundamentals of embroidery. Perfect for beginners, this workshop will introduce you to essential embroidery techniques, including hoop setup, working with thread, and a selection of versatile stitches. As your design takes shape, you'll discover how simple stitches can be combined to create beautiful texture and detail.",
+      "venue": "Small Arms Inspection Building",
+      "url": "https://www.visitmississauga.ca/event/stitch-a-snowflake/",
+      "start": "2026-12-12T10:00:00.000Z",
+      "end": "2026-12-12T12:30:00.000Z",
+      "source": "Visit Mississauga",
+      "sourceUrl": "https://www.visitmississauga.ca/events/"
+    },
+    {
+      "title": "Drop-in: Holiday Puzzle Ornaments",
+      "summary": "Get festive this holiday season in this free hands-on, drop in workshop facilitated by Oakville Galleries! Participants will use colourful upcycled puzzle pieces and collage them to create festive decorations, creating their own unique holiday ornaments in the shape of trees, wreaths, and more. Experiment with colour, texture, and layering to design one-of-a-kind keepsakes. Add finishing touches with decorative details and ribbons so the creations can be hung up at home or gifted to someone special. Perfect for all ages.",
+      "venue": "Small Arms Inspection Building",
+      "url": "https://www.visitmississauga.ca/event/drop-in-holiday-puzzle-ornaments/",
+      "start": "2026-12-12T10:00:00.000Z",
+      "end": "2026-12-12T14:00:00.000Z",
+      "source": "Visit Mississauga",
+      "sourceUrl": "https://www.visitmississauga.ca/events/"
+    },
+    {
+      "title": "Learn the Art of Didukh-Making",
+      "summary": "Explore the ancient Ukrainian tradition of Didukh-making, a cherished folk art that celebrates family, heritage, and the spirit of the holiday season. A Didukh is a beautiful decorative arrangement made from wheat stalks and dried plants, traditionally displayed in Ukrainian homes during the holiday season. Symbolizing prosperity, gratitude, family unity, and the connection between generations, the Didukh holds a special place in Ukrainian culture.",
+      "venue": "Small Arms Inspection Building",
+      "url": "https://www.visitmississauga.ca/event/learn-the-art-of-didukh-making/",
+      "start": "2026-12-12T15:00:00.000Z",
+      "end": "2026-12-12T17:00:00.000Z",
+      "source": "Visit Mississauga",
+      "sourceUrl": "https://www.visitmississauga.ca/events/"
+    },
+    {
+      "title": "Begin With Breath: Morning Yoga",
+      "summary": "Synchronized Flow begins with a calming meditation, followed by a mindful Vinyasa Slow Flow featuring a series of asanas designed to build strength, balance, flexibility, and presence. The session concludes with nourishing Yin postures that encourage deep release and relaxation.",
+      "venue": "Small Arms Inspection Building",
+      "url": "https://www.visitmississauga.ca/event/begin-with-breath-morning-yoga-2/",
+      "start": "2026-12-13T09:15:00.000Z",
+      "end": "2026-12-13T10:15:00.000Z",
+      "source": "Visit Mississauga",
+      "sourceUrl": "https://www.visitmississauga.ca/events/"
+    },
+    {
       "title": "8th Annual Family Jingle & Mingle",
       "summary": "m. m. at Kidz at Play in Mississauga. Families can enjoy a day filled with festive fun, including meet-and-greets with Santa and Mrs. Claus, The Grinch, Mickey and Minnie, Rumi, Superman, Spider-Gwen, and Bolt the robotic dog. The event also features live entertainment, including a magician and interactive activities for all ages.",
       "venue": "Kidz at Play",
@@ -53,72 +93,32 @@
       "sourceUrl": "https://www.visitmississauga.ca/events/"
     },
     {
+      "title": "Citrus & Spice: Holiday Candle",
+      "summary": "Learn how to make your own water-based oil candle using natural ingredients and fragrant essential oils. The zest of citrus, the warmth of spices, and the vibrance of berries and leaves make this candle a gorgeous addition to any space. Whether you're looking to create a warm atmosphere for the festive season or wish to make a simple, elegant gift for someone, this workshop offers a relaxing opportunity to slow down, learn a new skill, and embrace the joy of handmade holiday crafting.",
+      "venue": "Small Arms Inspection Building",
+      "url": "https://www.visitmississauga.ca/event/citrus-spice-holiday-candle/",
+      "start": "2026-12-13T11:00:00.000Z",
+      "end": "2026-12-13T12:00:00.000Z",
+      "source": "Visit Mississauga",
+      "sourceUrl": "https://www.visitmississauga.ca/events/"
+    },
+    {
+      "title": "Superfood of the Season: Discover Himalayan Tartary Buckwheat",
+      "summary": "Have you ever heard of Himalayan Tartary Buckwheat? Despite its name, it’s not related to wheat! This fascinating, naturally gluten-free, plant-based ingredient might surprise you with just how many delicious ways it can be enjoyed. Join Chris Li, founder of Bitter Better Canada and a passionate foodie, for a cozy, interactive tasting experience exploring the wonderful world of Himalayan Tartary Buckwheat (HTB).",
+      "venue": "Small Arms Inspection Building",
+      "url": "https://www.visitmississauga.ca/event/superfood-of-the-season-discover-himalayan-tartary-buckwheat/",
+      "start": "2026-12-13T15:30:00.000Z",
+      "end": "2026-12-13T16:30:00.000Z",
+      "source": "Visit Mississauga",
+      "sourceUrl": "https://www.visitmississauga.ca/events/"
+    },
+    {
       "title": "The Perfect Bite",
       "summary": "The Perfect Bite , presented by Secret City in collaboration with Netflix , brings its sold-out murder mystery dinner experience to Mississauga, inspired by the thrilling world of Netflix's Glass Onion: A Knives Out Mystery. Step into an exclusive culinary event hosted by acclaimed Chef Maribelle Moore , where a delicious four-course meal quickly becomes the scene of a gripping mystery . Interact with live actors, uncover secrets, and become part of the story as the evening unfolds around you.",
       "venue": "Hyatt Place, Luxe Convention Centre",
       "url": "https://www.visitmississauga.ca/event/the-perfect-bite-18/",
       "start": "2026-12-13T18:00:00.000Z",
       "end": "2026-12-13T18:00:00.000Z",
-      "source": "Visit Mississauga",
-      "sourceUrl": "https://www.visitmississauga.ca/events/"
-    },
-    {
-      "title": "Midday Melodies: Kuné Quartet",
-      "summary": "Recharge your mind and soul with a cozy midday concert series - your perfect lunch hour escape.",
-      "venue": "Maker Stage, Hazel McCallion Central Library",
-      "url": "https://www.eventbrite.ca/e/midday-melodies-kune-quartet-tickets-2000456741966",
-      "start": "2026-12-16T17:00:00.000Z",
-      "end": "2026-12-16T18:00:00.000Z",
-      "source": "Eventbrite",
-      "sourceUrl": "https://www.eventbrite.ca/"
-    },
-    {
-      "title": "Elvis – The Wonderful World Of Christmas",
-      "summary": "Internationally acclaimed Elvis tribute artist Steve Michaels brings the timeless music and charisma of Elvis Presley to the stage for a festive holiday performance. Enjoy an evening filled with iconic hits, fan favourites, and beloved seasonal classics that capture the spirit of the King of Rock ‘n’ Roll. Celebrate the most wonderful time of the year with a show full of holiday cheer, nostalgia, and unforgettable entertainment.",
-      "venue": "Meadowvale Theatre",
-      "url": "https://www.visitmississauga.ca/event/elvis-the-wonderful-world-of-christmas/",
-      "start": "2026-12-16T19:30:00.000Z",
-      "end": "2026-12-16T19:30:00.000Z",
-      "source": "Visit Mississauga",
-      "sourceUrl": "https://www.visitmississauga.ca/events/"
-    },
-    {
-      "title": "Indoor Composting with Vermicompost",
-      "summary": "Learn about indoor composting with vermicompost!",
-      "venue": "Port Credit Library",
-      "url": "https://www.eventbrite.ca/e/indoor-composting-with-vermicompost-tickets-2001086902794",
-      "start": "2026-12-16T22:30:00.000Z",
-      "end": "2026-12-17T00:00:00.000Z",
-      "source": "Eventbrite",
-      "sourceUrl": "https://www.eventbrite.ca/"
-    },
-    {
-      "title": "Movies at the Hub: Fantastic Mr. Fox",
-      "summary": "Catch a screening of Fantastic Mr. Fox (2009) as part of Movies at the Hub, a community film series that brings people together through great movies and shared experiences. Based on Roald Dahl's beloved novel and directed by Wes Anderson, this witty stop-motion adventure follows the clever Mr. Fox as one last daring heist sparks an unforgettable showdown with three determined farmers. Filled with humour, heart, and stunning animation, it's a film the whole family can enjoy.",
-      "venue": "Small Arms Inspection Building",
-      "url": "https://www.visitmississauga.ca/event/movies-at-the-hub-fantastic-mr-fox/",
-      "start": "2026-12-17T19:15:00.000Z",
-      "end": "2026-12-17T21:30:00.000Z",
-      "source": "Visit Mississauga",
-      "sourceUrl": "https://www.visitmississauga.ca/events/"
-    },
-    {
-      "title": "Holiday Soul with Mississauga Symphony Orchestra",
-      "summary": "Experience the magic of the season with Holiday Soul , a festive evening where beloved Christmas classics are reimagined with the energy, passion, and soul of R&B. On December 18 , award-winning entertainer Sean Jones joins the Mississauga Symphony Orchestra , his dynamic 7-piece band, and special guests Juno Award winner Divine Brown and Order of Canada recipient Jackie Richardson for an unforgettable holiday celebration at the Living Arts Centre .",
-      "venue": "Living Arts Centre",
-      "url": "https://www.visitmississauga.ca/event/holiday-soul-with-mississauga-symphony-orchestra/",
-      "start": "2026-12-18T20:00:00.000Z",
-      "end": "2026-12-18T22:30:00.000Z",
-      "source": "Visit Mississauga",
-      "sourceUrl": "https://www.visitmississauga.ca/events/"
-    },
-    {
-      "title": "World Universal Asia – CASA Runway",
-      "summary": "World Universal Asia & CASA Runway takes centre stage at Meadowvale Theatre on December 19, 2026, for a vibrant showcase of fashion, culture, and personal achievement. Featuring contestants from diverse backgrounds alongside collections from emerging and established designers, the evening highlights creativity, confidence, and cultural pride.",
-      "venue": "Meadowvale Theatre",
-      "url": "https://www.visitmississauga.ca/event/world-universal-asia-casa-runway/",
-      "start": "2026-12-19T17:00:00.000Z",
-      "end": "2026-12-19T20:00:00.000Z",
       "source": "Visit Mississauga",
       "sourceUrl": "https://www.visitmississauga.ca/events/"
     }
