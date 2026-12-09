@@ -60,6 +60,15 @@ videos from channels he follows, trending title phrases, his own videos vs the o
   When YouTube blocks caption downloads from Vercel, requests queue in `yt_transcript_requests` and the PC fills them.
 - **Env vars:** `DATABASE_URL` (added by the Neon integration), `YOUTUBE_API_KEY`, `CONTENT_MACHINE_TOKEN`.
 
+## Coworker Rooms (`/rooms.html`)
+
+A read-only 3D office showing what the Rerun coworkers are doing right now.
+
+- **API:** `api/rooms.js` calls Rerun's MCP endpoint and passes on only names, statuses, step counts and tool names.
+- **Env var:** `RERUN_API_KEY`, a Rerun **Custom** key with Coworkers: Read and Conversations: Read, everything else None.
+  Without it the page shows clearly marked sample data (`/rooms.html?sample` forces that).
+- **Public repo:** never put coworker names, Box names or keys in the code. They arrive from Rerun at runtime.
+
 ## Deploying (the only non-code part)
 
 I can't click buttons in your Vercel or Airtable accounts for you — this is
