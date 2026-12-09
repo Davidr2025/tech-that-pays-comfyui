@@ -68,8 +68,8 @@ function buildLounge(r,x,z){
   box(0.95,1.9,0.85,0xe9eef8,x+3.2,0.95,z-3.0);box(0.06,0.6,0.06,DARK,x+2.68,1.15,z-2.55); // fridge
   cyl(0.6,0.7,WHITE,x-2.6,0.38,z+1.5);cyl(0.22,0.4,SHADE,x-3.4,0.2,z+1.5);cyl(0.22,0.4,SHADE,x-1.8,0.2,z+1.5); // break table, stools
   [-1.1,0,1.1].forEach(function(dx){r.work.push({x:sx+dx,z:z-0.2,sit:true});});
-  [-1.6,-0.4,0.8].forEach(function(dz){[-0.2,0.9,2.0,3.1].forEach(function(dx){r.work.push({x:x+dx,z:z+dz});});});
-  for(var k=0;k<6;k++)r.work.push({x:x-3+k*1.2,z:z+2.5});
+  [-1.6,-0.4,0.8].forEach(function(dz){[-0.2,0.9,2.0,3.1].forEach(function(dx,j){r.work.push({x:x+dx,z:z+dz,face:j%2?-Math.PI/2:Math.PI/2});});});   // pairs face each other
+  for(var k=0;k<6;k++)r.work.push({x:x-3+k*1.2,z:z+2.5,face:k%2?-Math.PI/2:Math.PI/2});
 }
 function buildOffice(list){
   clearOffice();rooms={};claims={};
@@ -394,10 +394,12 @@ function tick(now){
     }
     var atDesk=!moving&&(c.state==='working'||c.state==='slow'||c.state==='stuck');
     var sitting=!moving&&c.spot&&c.spot.sit;
+    var chatting=!moving&&c.spot&&c.spot.face!==undefined&&!atDesk;
     if(atDesk||sitting||(!moving&&c.state==='waiting'))c.body.rotation.y=Math.PI;
+    else if(chatting)c.body.rotation.y=c.spot.face+(reduce?0:Math.sin(clock*1.3+c.phase)*0.14);
     var swing=moving&&!reduce?Math.sin(clock*14+c.phase)*0.5:0;
     c.legs[0].rotation.x=sitting?-1.4:swing;c.legs[1].rotation.x=sitting?-1.4:-swing;
-    c.body.position.y=sitting?-0.22:reduce?0:moving?Math.abs(Math.sin(clock*14+c.phase))*0.08:atDesk?Math.abs(Math.sin(clock*7+c.phase))*0.04:0;
+    c.body.position.y=sitting?-0.22:chatting&&!reduce?Math.abs(Math.sin(clock*2.4+c.phase))*0.025:reduce?0:moving?Math.abs(Math.sin(clock*14+c.phase))*0.08:atDesk?Math.abs(Math.sin(clock*7+c.phase))*0.04:0;
     c.ring.visible=!moving&&RING[c.state]!==undefined;
     if(c.ring.visible)c.ring.material.color.set(RING[c.state]);
     c.ring.scale.setScalar(c.state==='waiting'||c.state==='stuck'?1+Math.sin(clock*6)*0.18:1);
