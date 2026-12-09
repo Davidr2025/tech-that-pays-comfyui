@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-09T06:46:29.766Z",
+  "updatedAt": "2026-12-09T10:50:25.651Z",
   "windowDays": 14,
   "items": [
     {
@@ -13,6 +13,56 @@
       "sourceUrl": "https://www.eventbrite.ca/"
     },
     {
+      "title": "Mississauga Festival of Trees: Holiday Market",
+      "summary": "Discover the unique holiday treasures at the stunning Small Arms Inspection Building, with delightful Holiday Market! Featuring 80+ local artisan and culinary vendors, this market promises a festive experience for all.",
+      "venue": "Small Arms Inspection Building",
+      "url": "https://www.visitmississauga.ca/event/mississauga-festival-of-trees-holiday-market-2/",
+      "start": "2026-12-11T17:30:00.000Z",
+      "end": "2026-12-13T18:30:00.000Z",
+      "source": "Visit Mississauga",
+      "sourceUrl": "https://www.visitmississauga.ca/events/"
+    },
+    {
+      "title": "Leveling up Your Mocktail Skills: Mixology for a Creative Cause",
+      "summary": "Ready to take your mocktail-making skills to the next level? 🍹 Join Leveling Up Your Mocktail Skills: A Mixologist's Approach , a 90-minute interactive workshop designed for anyone looking to create sophisticated, alcohol-free beverages for entertaining, celebrations, or everyday enjoyment. Led by experienced mixologist Jo Yetter , participants will learn professional bartending techniques and explore how to build layered flavours, textures, and presentation elements that elevate mocktails beyond the ordinary.",
+      "venue": "Small Arms Inspection Building",
+      "url": "https://www.visitmississauga.ca/event/leveling-up-your-mocktail-skills-mixology-for-a-creative-cause/",
+      "start": "2026-12-11T19:30:00.000Z",
+      "end": "2026-12-11T21:00:00.000Z",
+      "source": "Visit Mississauga",
+      "sourceUrl": "https://www.visitmississauga.ca/events/"
+    },
+    {
+      "title": "The Pottery Hut Presents: Ceramic Holiday Market",
+      "summary": "Discover the creativity of local makers at The Pottery Hut’s Ceramic Holiday Market . This festive event brings together talented ceramic artists showcasing a beautiful selection of handcrafted pottery, home décor, ornaments, tableware, and unique gifts. Whether you're searching for the perfect present or looking to add something special to your own collection, you'll find thoughtfully made pieces created with care, craftsmanship, and heart.",
+      "venue": "The Pottery Hut",
+      "url": "https://www.visitmississauga.ca/event/the-pottery-hut-presents-ceramic-holiday-market/",
+      "start": "2026-12-12T10:00:00.000Z",
+      "end": "2026-12-12T17:00:00.000Z",
+      "source": "Visit Mississauga",
+      "sourceUrl": "https://www.visitmississauga.ca/events/"
+    },
+    {
+      "title": "8th Annual Family Jingle & Mingle",
+      "summary": "m. m. at Kidz at Play in Mississauga. Families can enjoy a day filled with festive fun, including meet-and-greets with Santa and Mrs. Claus, The Grinch, Mickey and Minnie, Rumi, Superman, Spider-Gwen, and Bolt the robotic dog. The event also features live entertainment, including a magician and interactive activities for all ages.",
+      "venue": "Kidz at Play",
+      "url": "https://www.visitmississauga.ca/event/8th-annual-family-jingle-mingle/",
+      "start": "2026-12-13T10:00:00.000Z",
+      "end": "2026-12-13T20:00:00.000Z",
+      "source": "Visit Mississauga",
+      "sourceUrl": "https://www.visitmississauga.ca/events/"
+    },
+    {
+      "title": "The Perfect Bite",
+      "summary": "The Perfect Bite , presented by Secret City in collaboration with Netflix , brings its sold-out murder mystery dinner experience to Mississauga, inspired by the thrilling world of Netflix's Glass Onion: A Knives Out Mystery. Step into an exclusive culinary event hosted by acclaimed Chef Maribelle Moore , where a delicious four-course meal quickly becomes the scene of a gripping mystery . Interact with live actors, uncover secrets, and become part of the story as the evening unfolds around you.",
+      "venue": "Hyatt Place, Luxe Convention Centre",
+      "url": "https://www.visitmississauga.ca/event/the-perfect-bite-18/",
+      "start": "2026-12-13T18:00:00.000Z",
+      "end": "2026-12-13T18:00:00.000Z",
+      "source": "Visit Mississauga",
+      "sourceUrl": "https://www.visitmississauga.ca/events/"
+    },
+    {
       "title": "Midday Melodies: Kuné Quartet",
       "summary": "Recharge your mind and soul with a cozy midday concert series - your perfect lunch hour escape.",
       "venue": "Maker Stage, Hazel McCallion Central Library",
@@ -23,6 +73,16 @@
       "sourceUrl": "https://www.eventbrite.ca/"
     },
     {
+      "title": "Elvis – The Wonderful World Of Christmas",
+      "summary": "Internationally acclaimed Elvis tribute artist Steve Michaels brings the timeless music and charisma of Elvis Presley to the stage for a festive holiday performance. Enjoy an evening filled with iconic hits, fan favourites, and beloved seasonal classics that capture the spirit of the King of Rock ‘n’ Roll. Celebrate the most wonderful time of the year with a show full of holiday cheer, nostalgia, and unforgettable entertainment.",
+      "venue": "Meadowvale Theatre",
+      "url": "https://www.visitmississauga.ca/event/elvis-the-wonderful-world-of-christmas/",
+      "start": "2026-12-16T19:30:00.000Z",
+      "end": "2026-12-16T19:30:00.000Z",
+      "source": "Visit Mississauga",
+      "sourceUrl": "https://www.visitmississauga.ca/events/"
+    },
+    {
       "title": "Indoor Composting with Vermicompost",
       "summary": "Learn about indoor composting with vermicompost!",
       "venue": "Port Credit Library",
@@ -31,6 +91,36 @@
       "end": "2026-12-17T00:00:00.000Z",
       "source": "Eventbrite",
       "sourceUrl": "https://www.eventbrite.ca/"
+    },
+    {
+      "title": "Movies at the Hub: Fantastic Mr. Fox",
+      "summary": "Catch a screening of Fantastic Mr. Fox (2009) as part of Movies at the Hub, a community film series that brings people together through great movies and shared experiences. Based on Roald Dahl's beloved novel and directed by Wes Anderson, this witty stop-motion adventure follows the clever Mr. Fox as one last daring heist sparks an unforgettable showdown with three determined farmers. Filled with humour, heart, and stunning animation, it's a film the whole family can enjoy.",
+      "venue": "Small Arms Inspection Building",
+      "url": "https://www.visitmississauga.ca/event/movies-at-the-hub-fantastic-mr-fox/",
+      "start": "2026-12-17T19:15:00.000Z",
+      "end": "2026-12-17T21:30:00.000Z",
+      "source": "Visit Mississauga",
+      "sourceUrl": "https://www.visitmississauga.ca/events/"
+    },
+    {
+      "title": "Holiday Soul with Mississauga Symphony Orchestra",
+      "summary": "Experience the magic of the season with Holiday Soul , a festive evening where beloved Christmas classics are reimagined with the energy, passion, and soul of R&B. On December 18 , award-winning entertainer Sean Jones joins the Mississauga Symphony Orchestra , his dynamic 7-piece band, and special guests Juno Award winner Divine Brown and Order of Canada recipient Jackie Richardson for an unforgettable holiday celebration at the Living Arts Centre .",
+      "venue": "Living Arts Centre",
+      "url": "https://www.visitmississauga.ca/event/holiday-soul-with-mississauga-symphony-orchestra/",
+      "start": "2026-12-18T20:00:00.000Z",
+      "end": "2026-12-18T22:30:00.000Z",
+      "source": "Visit Mississauga",
+      "sourceUrl": "https://www.visitmississauga.ca/events/"
+    },
+    {
+      "title": "World Universal Asia – CASA Runway",
+      "summary": "World Universal Asia & CASA Runway takes centre stage at Meadowvale Theatre on December 19, 2026, for a vibrant showcase of fashion, culture, and personal achievement. Featuring contestants from diverse backgrounds alongside collections from emerging and established designers, the evening highlights creativity, confidence, and cultural pride.",
+      "venue": "Meadowvale Theatre",
+      "url": "https://www.visitmississauga.ca/event/world-universal-asia-casa-runway/",
+      "start": "2026-12-19T17:00:00.000Z",
+      "end": "2026-12-19T20:00:00.000Z",
+      "source": "Visit Mississauga",
+      "sourceUrl": "https://www.visitmississauga.ca/events/"
     }
   ]
 }
