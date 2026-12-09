@@ -47,56 +47,76 @@ function shelf(x,z){
   for(var r=0;r<3;r++)for(var i=0;i<8;i++)box(0.17,0.32+((i+r)%3)*0.04,0.12,i%3?SHADE:DARK,x-0.9+i*0.25,0.38+r*0.5,z+0.22);
 }
 
-// ---- the office: one room per Box, plus a room for you ----
-var W=8,D=7,PITCHX=9,PITCHZ=8.6,DESKS=6;
-var rooms={},labels=[],FX=14,FZ=9,builtSig='';
+// ---- the office: a room per Box, shared work areas, a lounge, and a room for you ----
+var W=8,D=7,PITCHX=9,PITCHZ=8.6,DESKS=6,COLS=5;
+var rooms={},labels=[],FX=14,FZ=9,builtSig='',claims={};
 var DESK_AT=[[-2.4,-1.2],[0,-1.2],[2.4,-1.2],[-2.4,1.4],[0,1.4],[2.4,1.4]];
+var TINT={box:0xeef1f7,research:0xe3ecfd,writing:0xefe7fb,review:0xe0f4ec,lounge:0xfdefdd,you:0xeef1f7};
 function clearOffice(){
   scene.remove(world);
   world.traverse(function(o){if(o.geometry)o.geometry.dispose();if(o.material)o.material.dispose();});
   world=new THREE.Group();scene.add(world);
   labels.forEach(function(l){l.el.remove();});labels=[];
 }
+function buildLounge(r,x,z){
+  var SOFA=0xd7deef,SOFA2=0xc4cee6,sx=x-1.8;
+  box(3.4,0.45,1.0,SOFA,sx,0.22,z-0.2);box(3.4,0.85,0.28,SOFA2,sx,0.62,z+0.2);
+  box(0.25,0.7,1.0,SOFA2,sx-1.78,0.35,z-0.2);box(0.25,0.7,1.0,SOFA2,sx+1.78,0.35,z-0.2);
+  box(2.6,0.5,0.5,WHITE,sx,0.25,z-3.2);box(2.4,1.3,0.12,0x2b3345,sx,1.45,z-3.3);   // TV on a stand
+  box(1.5,0.34,0.7,SHADE,sx,0.17,z-1.3);                                           // coffee table
+  box(2.0,0.9,0.7,WHITE,x+1.5,0.45,z-3.1);box(0.6,0.35,0.4,DARK,x+1.3,1.07,z-3.1);  // counter, microwave
+  box(0.95,1.9,0.85,0xe9eef8,x+3.2,0.95,z-3.0);box(0.06,0.6,0.06,DARK,x+2.68,1.15,z-2.55); // fridge
+  cyl(0.6,0.7,WHITE,x-2.6,0.38,z+1.5);cyl(0.22,0.4,SHADE,x-3.4,0.2,z+1.5);cyl(0.22,0.4,SHADE,x-1.8,0.2,z+1.5); // break table, stools
+  [-1.1,0,1.1].forEach(function(dx){r.work.push({x:sx+dx,z:z-0.2,sit:true});});
+  [-1.6,-0.4,0.8].forEach(function(dz){[-0.2,0.9,2.0,3.1].forEach(function(dx){r.work.push({x:x+dx,z:z+dz});});});
+  for(var k=0;k<6;k++)r.work.push({x:x-3+k*1.2,z:z+2.5});
+}
 function buildOffice(list){
-  clearOffice();rooms={};
-  var n=list.length,cols=n<=3?n:n<=6?3:4,rows=Math.ceil(n/cols);
+  clearOffice();rooms={};claims={};
+  var n=list.length,cols=Math.min(COLS,n),rows=Math.ceil(n/cols);
   FX=cols*PITCHX/2+0.6;FZ=rows*PITCHZ/2+0.5;
   box(FX*2,0.3,FZ*2,0xfbfcfd,0,-0.17,0);
   [[FX*2+0.3,0.18,0,-FZ-0.1],[FX*2+0.3,0.18,0,FZ+0.1],[0.18,FZ*2+0.3,-FX-0.1,0],[0.18,FZ*2+0.3,FX+0.1,0]].forEach(function(e){box(e[0],0.12,e[1],0x2f6fed,e[2],0.02,e[3]);});
   list.forEach(function(item,i){
-    var x=((i%cols)-(cols-1)/2)*PITCHX,z=(Math.floor(i/cols)-(rows-1)/2)*PITCHZ;
-    var r={key:item.key,x:x,z:z,desks:[],stand:[],aisleX:x+1.2,doorZ:z+D/2-0.3,outZ:z+D/2+0.75,gapX:x-PITCHX/2};
+    var kind=item.kind,x=((i%cols)-(cols-1)/2)*PITCHX,z=(Math.floor(i/cols)-(rows-1)/2)*PITCHZ;
+    var r={key:item.key,kind:kind,x:x,z:z,desks:[],stand:[],work:[],aisleX:x+1.2,doorZ:z+D/2-0.3,outZ:z+D/2+0.75,gapX:x-PITCHX/2};
     rooms[item.key]=r;
-    box(W,0.05,D,0xeef1f7,x,0.01,z);
+    box(W,0.05,D,TINT[kind]||TINT.box,x,0.01,z);
     [[W,0.08,0,-D/2],[W,0.08,0,D/2],[0.08,D,-W/2,0],[0.08,D,W/2,0]].forEach(function(e){box(e[0],0.07,e[1],0xb9c8ec,x+e[2],0.04,z+e[3]);});
     var el=document.createElement('div');el.className='tag room';el.textContent=item.name;stage.appendChild(el);
     labels.push({el:el,pos:new THREE.Vector3(x,0.1,z-D/2+0.25)});
-    if(item.key==='you'){
+    if(kind==='you'){
       box(3,0.12,1.3,WHITE,x,0.8,z-2.2);box(0.2,0.75,1.1,SHADE,x-1.3,0.4,z-2.2);box(0.2,0.75,1.1,SHADE,x+1.3,0.4,z-2.2);
       box(1,0.6,0.08,DARK,x,1.17,z-2.5);plant(x+3.4,z-2.9);
       [0.2,1.4,2.6].forEach(function(dz){for(var k=0;k<6;k++)r.stand.push({x:x-3+k*1.2,z:z+dz});});
+      r.work=r.stand;
+    }else if(kind==='lounge'){
+      buildLounge(r,x,z);
     }else{
-      var count=Math.min(item.count||DESKS,DESKS);
+      var count=kind==='box'?Math.min(item.count||DESKS,DESKS):DESKS;
       DESK_AT.forEach(function(p,k){
         r.desks.push({x:x+p[0],z:z+p[1]+0.75});
         if(k<Math.max(count,2))desk(x+p[0],z+p[1]);
       });
       shelf(x,z-3.25);plant(x+3.5,z-2.9);
       [2.95,-2.4].forEach(function(dz){for(var k=0;k<6;k++)r.stand.push({x:x-3+k*1.2,z:z+dz});});
+      r.work=r.desks.concat(r.stand);
     }
   });
   frameCam();
 }
 
 // ---- movement between desks, standing spots and rooms ----
-var youTaken={};
-function claimYou(c){
-  releaseYou(c);
-  var list=rooms.you.stand,i=0;
-  while(i<list.length-1&&youTaken[i])i++;
-  youTaken[i]=c;c.youSlot=i;return list[i];
+function claim(c,key){
+  var r=rooms[key],cl=claims[key]||(claims[key]={}),i=0;
+  if(c.claim&&c.claim.key===key&&cl[c.claim.i]===c)return r.work[c.claim.i];
+  releaseClaim(c);
+  while(i<r.work.length-1&&cl[i])i++;
+  cl[i]=c;c.claim={key:key,i:i};return r.work[i];
 }
-function releaseYou(c){if(c.youSlot!==undefined){delete youTaken[c.youSlot];delete c.youSlot;}}
+function releaseClaim(c){
+  if(c.claim){var cl=claims[c.claim.key];if(cl&&cl[c.claim.i]===c)delete cl[c.claim.i];c.claim=null;}
+}
 function route(c,roomKey,spot){
   var A=rooms[c.room],B=rooms[roomKey],from=c.g.position,p=[];
   if(A===B){p.push({x:A.aisleX,z:from.z},{x:A.aisleX,z:spot.z});}
@@ -109,7 +129,6 @@ function route(c,roomKey,spot){
   p.push(spot);return p;
 }
 function place(c,roomKey,spot,instant){
-  if(roomKey!=='you')releaseYou(c);
   if(instant||!rooms[c.room]){c.g.position.set(spot.x,0,spot.z);c.path=[];}
   else c.path=route(c,roomKey,spot);
   c.room=roomKey;c.spot=spot;
@@ -153,7 +172,7 @@ function makePerson(id,color){
          state:'idle',doing:'',hover:false,phase:Math.random()*6};
   chars[id]=c;return c;
 }
-function removePerson(id){var c=chars[id];releaseYou(c);scene.remove(c.g);c.el.remove();delete chars[id];}
+function removePerson(id){var c=chars[id];releaseClaim(c);scene.remove(c.g);c.el.remove();delete chars[id];}
 
 // ---- kinds of work, guessed from the coworker's name (Rerun doesn't report a role) ----
 var FAMILIES=[
@@ -203,30 +222,35 @@ function view(a,now){
   return {state:'idle',doing:''};
 }
 
+function isWorking(st){return st==='working'||st==='slow'||st==='stuck';}
 var snapshot={boxes:[],agents:[]},boxNames={};
 function apply(data){
   snapshot=data;
   var now=Date.parse(data.checkedAt)||Date.now(),seen={},counts={},used={};
   boxNames={};data.boxes.forEach(function(b){boxNames[b.id]=b.name;});
   data.agents.forEach(function(a){a._box=a.box||'none';a._i=counts[a._box]=(counts[a._box]||0);counts[a._box]++;});
-  var list=[];
-  data.boxes.forEach(function(b){if(counts[b.id])list.push({key:b.id,name:b.name,count:counts[b.id]});});
-  Object.keys(counts).forEach(function(k){if(!boxNames[k]&&!list.some(function(l){return l.key===k;}))list.push({key:k,name:k==='none'?'No Box':'Box',count:counts[k]});});
-  list.push({key:'you',name:'Your desk'});
+  var list=[{key:'research',kind:'research',name:'Research'},{key:'writing',kind:'writing',name:'Writing'},{key:'review',kind:'review',name:'Review'},{key:'lounge',kind:'lounge',name:'Lounge'},{key:'you',kind:'you',name:'Your desk'}];
+  data.boxes.forEach(function(b){if(counts[b.id])list.push({key:b.id,kind:'box',name:b.name,count:counts[b.id]});});
+  Object.keys(counts).forEach(function(k){if(!boxNames[k]&&!list.some(function(l){return l.key===k;}))list.push({key:k,kind:'box',name:k==='none'?'No Box':'Box',count:counts[k]});});
   var sig=list.map(function(l){return l.key+':'+Math.min(l.count||0,DESKS);}).join('|'),rebuilt=sig!==builtSig;
-  if(rebuilt){buildOffice(list);builtSig=sig;}
+  if(rebuilt){buildOffice(list);builtSig=sig;Object.keys(chars).forEach(function(k){chars[k].claim=null;});}
   data.agents.forEach(function(a){
     seen[a.id]=1;
     var fam=familyOf(a.name||'');used[fam.k]=1;
     var c=chars[a.id]||makePerson(a.id,fam.color);
     var v=view(a,now);
+    var wasWorking=isWorking(c.state),nowMs=Date.now();
     c.name=a.name;c.boxId=a._box;c.boxName=boxNames[a._box]||'';c.fam=fam;c.color=fam.color;
     c.state=v.state;c.doing=v.doing;c.size=v.size||'';
-    var home=rooms[a._box],i=Math.min(a._i,home.stand.length-1);
-    var working=v.state==='working'||v.state==='slow'||v.state==='stuck';
-    var key,spot;
-    if(v.state==='waiting'){key='you';spot=(c.room==='you'&&c.spot&&!rebuilt)?c.spot:claimYou(c);}
-    else{key=a._box;spot=working&&home.desks[a._i]?home.desks[a._i]:home.stand[i];}
+    var shared=fam.k==='research'||fam.k==='writing'||fam.k==='scoring';
+    if(wasWorking&&v.state==='idle'&&shared)c.returnUntil=nowMs+12000;   // a visual cue: carry the result back to the project
+    var home=rooms[a._box],hi=Math.min(a._i,home.stand.length-1),key,spot;
+    if(v.state==='waiting')key='you';
+    else if(isWorking(v.state)){key=fam.k==='scoring'?'review':shared?fam.k:a._box;}
+    else if(v.state==='error'||(c.returnUntil&&nowMs<c.returnUntil))key=a._box;
+    else key='lounge';
+    if(rooms[key].work.length&&key!==a._box)spot=claim(c,key);
+    else{releaseClaim(c);spot=isWorking(v.state)&&home.desks[a._i]?home.desks[a._i]:home.stand[hi];}
     if(c.room!==key||c.spot!==spot||rebuilt)place(c,key,spot,rebuilt||!c.room);
   });
   Object.keys(chars).forEach(function(id){if(!seen[id])removePerson(id);});
@@ -369,10 +393,11 @@ function tick(now){
       else{p.x+=dx/d*step;p.z+=dz/d*step;c.body.rotation.y=Math.atan2(dx,dz);}
     }
     var atDesk=!moving&&(c.state==='working'||c.state==='slow'||c.state==='stuck');
-    if(atDesk||(!moving&&c.state==='waiting'))c.body.rotation.y=Math.PI;
+    var sitting=!moving&&c.spot&&c.spot.sit;
+    if(atDesk||sitting||(!moving&&c.state==='waiting'))c.body.rotation.y=Math.PI;
     var swing=moving&&!reduce?Math.sin(clock*14+c.phase)*0.5:0;
-    c.legs[0].rotation.x=swing;c.legs[1].rotation.x=-swing;
-    c.body.position.y=reduce?0:moving?Math.abs(Math.sin(clock*14+c.phase))*0.08:atDesk?Math.abs(Math.sin(clock*7+c.phase))*0.04:0;
+    c.legs[0].rotation.x=sitting?-1.4:swing;c.legs[1].rotation.x=sitting?-1.4:-swing;
+    c.body.position.y=sitting?-0.22:reduce?0:moving?Math.abs(Math.sin(clock*14+c.phase))*0.08:atDesk?Math.abs(Math.sin(clock*7+c.phase))*0.04:0;
     c.ring.visible=!moving&&RING[c.state]!==undefined;
     if(c.ring.visible)c.ring.material.color.set(RING[c.state]);
     c.ring.scale.setScalar(c.state==='waiting'||c.state==='stuck'?1+Math.sin(clock*6)*0.18:1);
