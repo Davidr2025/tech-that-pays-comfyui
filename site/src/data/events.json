@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-10T14:50:23.551Z",
+  "updatedAt": "2026-12-10T18:51:22.342Z",
   "windowDays": 14,
   "items": [
     {
@@ -19,6 +19,16 @@
       "url": "https://www.visitmississauga.ca/event/leveling-up-your-mocktail-skills-mixology-for-a-creative-cause/",
       "start": "2026-12-11T19:30:00.000Z",
       "end": "2026-12-11T21:00:00.000Z",
+      "source": "Visit Mississauga",
+      "sourceUrl": "https://www.visitmississauga.ca/events/"
+    },
+    {
+      "title": "Community Coffee Hour",
+      "summary": "A great cup of coffee starts with the bean, but it doesn't end there. Join us for a relaxed workshop by Misk, a specialty coffee cart serving the GTA area where you'll what actually goes into the great cup of coffee that we all look forward to! Yazen and Mona from Misk will walk you through the whole journey: the beans, the ingredients, the equipment, the care that goes into putting it all together, the passion behind the counter, and the experience of the guest on the other side of it.",
+      "venue": "Small Arms Inspection Building",
+      "url": "https://www.visitmississauga.ca/event/community-coffee-hour/",
+      "start": "2026-12-12T09:30:00.000Z",
+      "end": "2026-12-12T10:30:00.000Z",
       "source": "Visit Mississauga",
       "sourceUrl": "https://www.visitmississauga.ca/events/"
     },
@@ -111,16 +121,6 @@
       "end": "2026-12-13T18:00:00.000Z",
       "source": "Visit Mississauga",
       "sourceUrl": "https://www.visitmississauga.ca/events/"
-    },
-    {
-      "title": "Midday Melodies: Kuné Quartet",
-      "summary": "Recharge your mind and soul with a cozy midday concert series - your perfect lunch hour escape.",
-      "venue": "Maker Stage, Hazel McCallion Central Library",
-      "url": "https://www.eventbrite.ca/e/midday-melodies-kune-quartet-tickets-2000456741966",
-      "start": "2026-12-16T17:00:00.000Z",
-      "end": "2026-12-16T18:00:00.000Z",
-      "source": "Eventbrite",
-      "sourceUrl": "https://www.eventbrite.ca/"
     }
   ]
 }
