@@ -1,7 +1,117 @@
 {
-  "updatedAt": "2026-12-10T10:52:36.662Z",
+  "updatedAt": "2026-12-10T14:50:23.551Z",
   "windowDays": 14,
   "items": [
+    {
+      "title": "Mississauga Festival of Trees: Holiday Market",
+      "summary": "Discover the unique holiday treasures at the stunning Small Arms Inspection Building, with delightful Holiday Market! Featuring 80+ local artisan and culinary vendors, this market promises a festive experience for all.",
+      "venue": "Small Arms Inspection Building",
+      "url": "https://www.visitmississauga.ca/event/mississauga-festival-of-trees-holiday-market-2/",
+      "start": "2026-12-11T17:30:00.000Z",
+      "end": "2026-12-13T18:30:00.000Z",
+      "source": "Visit Mississauga",
+      "sourceUrl": "https://www.visitmississauga.ca/events/"
+    },
+    {
+      "title": "Leveling up Your Mocktail Skills: Mixology for a Creative Cause",
+      "summary": "Ready to take your mocktail-making skills to the next level? 🍹 Join Leveling Up Your Mocktail Skills: A Mixologist's Approach , a 90-minute interactive workshop designed for anyone looking to create sophisticated, alcohol-free beverages for entertaining, celebrations, or everyday enjoyment. Led by experienced mixologist Jo Yetter , participants will learn professional bartending techniques and explore how to build layered flavours, textures, and presentation elements that elevate mocktails beyond the ordinary.",
+      "venue": "Small Arms Inspection Building",
+      "url": "https://www.visitmississauga.ca/event/leveling-up-your-mocktail-skills-mixology-for-a-creative-cause/",
+      "start": "2026-12-11T19:30:00.000Z",
+      "end": "2026-12-11T21:00:00.000Z",
+      "source": "Visit Mississauga",
+      "sourceUrl": "https://www.visitmississauga.ca/events/"
+    },
+    {
+      "title": "The Pottery Hut Presents: Ceramic Holiday Market",
+      "summary": "Discover the creativity of local makers at The Pottery Hut’s Ceramic Holiday Market . This festive event brings together talented ceramic artists showcasing a beautiful selection of handcrafted pottery, home décor, ornaments, tableware, and unique gifts. Whether you're searching for the perfect present or looking to add something special to your own collection, you'll find thoughtfully made pieces created with care, craftsmanship, and heart.",
+      "venue": "The Pottery Hut",
+      "url": "https://www.visitmississauga.ca/event/the-pottery-hut-presents-ceramic-holiday-market/",
+      "start": "2026-12-12T10:00:00.000Z",
+      "end": "2026-12-12T17:00:00.000Z",
+      "source": "Visit Mississauga",
+      "sourceUrl": "https://www.visitmississauga.ca/events/"
+    },
+    {
+      "title": "Stitch a Snowflake",
+      "summary": "Create your own embroidered snowflake while learning the fundamentals of embroidery. Perfect for beginners, this workshop will introduce you to essential embroidery techniques, including hoop setup, working with thread, and a selection of versatile stitches. As your design takes shape, you'll discover how simple stitches can be combined to create beautiful texture and detail.",
+      "venue": "Small Arms Inspection Building",
+      "url": "https://www.visitmississauga.ca/event/stitch-a-snowflake/",
+      "start": "2026-12-12T10:00:00.000Z",
+      "end": "2026-12-12T12:30:00.000Z",
+      "source": "Visit Mississauga",
+      "sourceUrl": "https://www.visitmississauga.ca/events/"
+    },
+    {
+      "title": "Drop-in: Holiday Puzzle Ornaments",
+      "summary": "Get festive this holiday season in this free hands-on, drop in workshop facilitated by Oakville Galleries! Participants will use colourful upcycled puzzle pieces and collage them to create festive decorations, creating their own unique holiday ornaments in the shape of trees, wreaths, and more. Experiment with colour, texture, and layering to design one-of-a-kind keepsakes. Add finishing touches with decorative details and ribbons so the creations can be hung up at home or gifted to someone special. Perfect for all ages.",
+      "venue": "Small Arms Inspection Building",
+      "url": "https://www.visitmississauga.ca/event/drop-in-holiday-puzzle-ornaments/",
+      "start": "2026-12-12T10:00:00.000Z",
+      "end": "2026-12-12T14:00:00.000Z",
+      "source": "Visit Mississauga",
+      "sourceUrl": "https://www.visitmississauga.ca/events/"
+    },
+    {
+      "title": "Learn the Art of Didukh-Making",
+      "summary": "Explore the ancient Ukrainian tradition of Didukh-making, a cherished folk art that celebrates family, heritage, and the spirit of the holiday season. A Didukh is a beautiful decorative arrangement made from wheat stalks and dried plants, traditionally displayed in Ukrainian homes during the holiday season. Symbolizing prosperity, gratitude, family unity, and the connection between generations, the Didukh holds a special place in Ukrainian culture.",
+      "venue": "Small Arms Inspection Building",
+      "url": "https://www.visitmississauga.ca/event/learn-the-art-of-didukh-making/",
+      "start": "2026-12-12T15:00:00.000Z",
+      "end": "2026-12-12T17:00:00.000Z",
+      "source": "Visit Mississauga",
+      "sourceUrl": "https://www.visitmississauga.ca/events/"
+    },
+    {
+      "title": "Begin With Breath: Morning Yoga",
+      "summary": "Synchronized Flow begins with a calming meditation, followed by a mindful Vinyasa Slow Flow featuring a series of asanas designed to build strength, balance, flexibility, and presence. The session concludes with nourishing Yin postures that encourage deep release and relaxation.",
+      "venue": "Small Arms Inspection Building",
+      "url": "https://www.visitmississauga.ca/event/begin-with-breath-morning-yoga-2/",
+      "start": "2026-12-13T09:15:00.000Z",
+      "end": "2026-12-13T10:15:00.000Z",
+      "source": "Visit Mississauga",
+      "sourceUrl": "https://www.visitmississauga.ca/events/"
+    },
+    {
+      "title": "8th Annual Family Jingle & Mingle",
+      "summary": "m. m. at Kidz at Play in Mississauga. Families can enjoy a day filled with festive fun, including meet-and-greets with Santa and Mrs. Claus, The Grinch, Mickey and Minnie, Rumi, Superman, Spider-Gwen, and Bolt the robotic dog. The event also features live entertainment, including a magician and interactive activities for all ages.",
+      "venue": "Kidz at Play",
+      "url": "https://www.visitmississauga.ca/event/8th-annual-family-jingle-mingle/",
+      "start": "2026-12-13T10:00:00.000Z",
+      "end": "2026-12-13T20:00:00.000Z",
+      "source": "Visit Mississauga",
+      "sourceUrl": "https://www.visitmississauga.ca/events/"
+    },
+    {
+      "title": "Citrus & Spice: Holiday Candle",
+      "summary": "Learn how to make your own water-based oil candle using natural ingredients and fragrant essential oils. The zest of citrus, the warmth of spices, and the vibrance of berries and leaves make this candle a gorgeous addition to any space. Whether you're looking to create a warm atmosphere for the festive season or wish to make a simple, elegant gift for someone, this workshop offers a relaxing opportunity to slow down, learn a new skill, and embrace the joy of handmade holiday crafting.",
+      "venue": "Small Arms Inspection Building",
+      "url": "https://www.visitmississauga.ca/event/citrus-spice-holiday-candle/",
+      "start": "2026-12-13T11:00:00.000Z",
+      "end": "2026-12-13T12:00:00.000Z",
+      "source": "Visit Mississauga",
+      "sourceUrl": "https://www.visitmississauga.ca/events/"
+    },
+    {
+      "title": "Superfood of the Season: Discover Himalayan Tartary Buckwheat",
+      "summary": "Have you ever heard of Himalayan Tartary Buckwheat? Despite its name, it’s not related to wheat! This fascinating, naturally gluten-free, plant-based ingredient might surprise you with just how many delicious ways it can be enjoyed. Join Chris Li, founder of Bitter Better Canada and a passionate foodie, for a cozy, interactive tasting experience exploring the wonderful world of Himalayan Tartary Buckwheat (HTB).",
+      "venue": "Small Arms Inspection Building",
+      "url": "https://www.visitmississauga.ca/event/superfood-of-the-season-discover-himalayan-tartary-buckwheat/",
+      "start": "2026-12-13T15:30:00.000Z",
+      "end": "2026-12-13T16:30:00.000Z",
+      "source": "Visit Mississauga",
+      "sourceUrl": "https://www.visitmississauga.ca/events/"
+    },
+    {
+      "title": "The Perfect Bite",
+      "summary": "The Perfect Bite , presented by Secret City in collaboration with Netflix , brings its sold-out murder mystery dinner experience to Mississauga, inspired by the thrilling world of Netflix's Glass Onion: A Knives Out Mystery. Step into an exclusive culinary event hosted by acclaimed Chef Maribelle Moore , where a delicious four-course meal quickly becomes the scene of a gripping mystery . Interact with live actors, uncover secrets, and become part of the story as the evening unfolds around you.",
+      "venue": "Hyatt Place, Luxe Convention Centre",
+      "url": "https://www.visitmississauga.ca/event/the-perfect-bite-18/",
+      "start": "2026-12-13T18:00:00.000Z",
+      "end": "2026-12-13T18:00:00.000Z",
+      "source": "Visit Mississauga",
+      "sourceUrl": "https://www.visitmississauga.ca/events/"
+    },
     {
       "title": "Midday Melodies: Kuné Quartet",
       "summary": "Recharge your mind and soul with a cozy midday concert series - your perfect lunch hour escape.",
@@ -9,16 +119,6 @@
       "url": "https://www.eventbrite.ca/e/midday-melodies-kune-quartet-tickets-2000456741966",
       "start": "2026-12-16T17:00:00.000Z",
       "end": "2026-12-16T18:00:00.000Z",
-      "source": "Eventbrite",
-      "sourceUrl": "https://www.eventbrite.ca/"
-    },
-    {
-      "title": "Indoor Composting with Vermicompost",
-      "summary": "Learn about indoor composting with vermicompost!",
-      "venue": "Port Credit Library",
-      "url": "https://www.eventbrite.ca/e/indoor-composting-with-vermicompost-tickets-2001086902794",
-      "start": "2026-12-16T22:30:00.000Z",
-      "end": "2026-12-17T00:00:00.000Z",
       "source": "Eventbrite",
       "sourceUrl": "https://www.eventbrite.ca/"
     }
