@@ -1,9 +1,9 @@
 {
-  "updatedAt": "2026-12-11T02:50:06.652Z",
+  "updatedAt": "2026-12-11T03:23:57.270Z",
   "source": "Open-Meteo",
   "sourceUrl": "https://open-meteo.com/",
   "current": {
-    "temp": 2,
+    "temp": 1,
     "feelsLike": -2,
     "text": "Overcast",
     "icon": "☁️"
@@ -21,7 +21,7 @@
       "date": "2026-12-11",
       "max": 6,
       "min": 0,
-      "precipChance": 17,
+      "precipChance": 15,
       "text": "Overcast",
       "icon": "☁️"
     },
