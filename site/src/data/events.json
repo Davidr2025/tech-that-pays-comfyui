@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-11T19:50:30.011Z",
+  "updatedAt": "2026-12-11T23:50:08.292Z",
   "windowDays": 14,
   "items": [
     {
@@ -9,16 +9,6 @@
       "url": "https://www.visitmississauga.ca/event/mississauga-festival-of-trees-holiday-market-2/",
       "start": "2026-12-11T17:30:00.000Z",
       "end": "2026-12-13T18:30:00.000Z",
-      "source": "Visit Mississauga",
-      "sourceUrl": "https://www.visitmississauga.ca/events/"
-    },
-    {
-      "title": "Leveling up Your Mocktail Skills: Mixology for a Creative Cause",
-      "summary": "Ready to take your mocktail-making skills to the next level? 🍹 Join Leveling Up Your Mocktail Skills: A Mixologist's Approach , a 90-minute interactive workshop designed for anyone looking to create sophisticated, alcohol-free beverages for entertaining, celebrations, or everyday enjoyment. Led by experienced mixologist Jo Yetter , participants will learn professional bartending techniques and explore how to build layered flavours, textures, and presentation elements that elevate mocktails beyond the ordinary.",
-      "venue": "Small Arms Inspection Building",
-      "url": "https://www.visitmississauga.ca/event/leveling-up-your-mocktail-skills-mixology-for-a-creative-cause/",
-      "start": "2026-12-11T19:30:00.000Z",
-      "end": "2026-12-11T21:00:00.000Z",
       "source": "Visit Mississauga",
       "sourceUrl": "https://www.visitmississauga.ca/events/"
     },
@@ -121,6 +111,16 @@
       "end": "2026-12-13T18:00:00.000Z",
       "source": "Visit Mississauga",
       "sourceUrl": "https://www.visitmississauga.ca/events/"
+    },
+    {
+      "title": "Midday Melodies: Kuné Quartet",
+      "summary": "Recharge your mind and soul with a cozy midday concert series - your perfect lunch hour escape.",
+      "venue": "Maker Stage, Hazel McCallion Central Library",
+      "url": "https://www.eventbrite.ca/e/midday-melodies-kune-quartet-tickets-2000456741966",
+      "start": "2026-12-16T17:00:00.000Z",
+      "end": "2026-12-16T18:00:00.000Z",
+      "source": "Eventbrite",
+      "sourceUrl": "https://www.eventbrite.ca/"
     }
   ]
 }
