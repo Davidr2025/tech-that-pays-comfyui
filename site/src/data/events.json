@@ -1,27 +1,7 @@
 {
-  "updatedAt": "2026-12-12T15:50:31.370Z",
+  "updatedAt": "2026-12-12T19:49:52.885Z",
   "windowDays": 14,
   "items": [
-    {
-      "title": "The Pottery Hut Presents: Ceramic Holiday Market",
-      "summary": "Discover the creativity of local makers at The Pottery Hut’s Ceramic Holiday Market . This festive event brings together talented ceramic artists showcasing a beautiful selection of handcrafted pottery, home décor, ornaments, tableware, and unique gifts. Whether you're searching for the perfect present or looking to add something special to your own collection, you'll find thoughtfully made pieces created with care, craftsmanship, and heart.",
-      "venue": "The Pottery Hut",
-      "url": "https://www.visitmississauga.ca/event/the-pottery-hut-presents-ceramic-holiday-market/",
-      "start": "2026-12-12T10:00:00.000Z",
-      "end": "2026-12-12T17:00:00.000Z",
-      "source": "Visit Mississauga",
-      "sourceUrl": "https://www.visitmississauga.ca/events/"
-    },
-    {
-      "title": "Learn the Art of Didukh-Making",
-      "summary": "Explore the ancient Ukrainian tradition of Didukh-making, a cherished folk art that celebrates family, heritage, and the spirit of the holiday season. A Didukh is a beautiful decorative arrangement made from wheat stalks and dried plants, traditionally displayed in Ukrainian homes during the holiday season. Symbolizing prosperity, gratitude, family unity, and the connection between generations, the Didukh holds a special place in Ukrainian culture.",
-      "venue": "Small Arms Inspection Building",
-      "url": "https://www.visitmississauga.ca/event/learn-the-art-of-didukh-making/",
-      "start": "2026-12-12T15:00:00.000Z",
-      "end": "2026-12-12T17:00:00.000Z",
-      "source": "Visit Mississauga",
-      "sourceUrl": "https://www.visitmississauga.ca/events/"
-    },
     {
       "title": "Begin With Breath: Morning Yoga",
       "summary": "Synchronized Flow begins with a calming meditation, followed by a mindful Vinyasa Slow Flow featuring a series of asanas designed to build strength, balance, flexibility, and presence. The session concludes with nourishing Yin postures that encourage deep release and relaxation.",
@@ -119,6 +99,26 @@
       "url": "https://www.visitmississauga.ca/event/holiday-soul-with-mississauga-symphony-orchestra/",
       "start": "2026-12-18T20:00:00.000Z",
       "end": "2026-12-18T22:30:00.000Z",
+      "source": "Visit Mississauga",
+      "sourceUrl": "https://www.visitmississauga.ca/events/"
+    },
+    {
+      "title": "World Universal Asia – CASA Runway",
+      "summary": "World Universal Asia & CASA Runway takes centre stage at Meadowvale Theatre on December 19, 2026, for a vibrant showcase of fashion, culture, and personal achievement. Featuring contestants from diverse backgrounds alongside collections from emerging and established designers, the evening highlights creativity, confidence, and cultural pride.",
+      "venue": "Meadowvale Theatre",
+      "url": "https://www.visitmississauga.ca/event/world-universal-asia-casa-runway/",
+      "start": "2026-12-19T17:00:00.000Z",
+      "end": "2026-12-19T20:00:00.000Z",
+      "source": "Visit Mississauga",
+      "sourceUrl": "https://www.visitmississauga.ca/events/"
+    },
+    {
+      "title": "The Perfect Bite",
+      "summary": "The Perfect Bite , presented by Secret City in collaboration with Netflix , brings its sold-out murder mystery dinner experience to Mississauga, inspired by the thrilling world of Netflix's Glass Onion: A Knives Out Mystery. Step into an exclusive culinary event hosted by acclaimed Chef Maribelle Moore , where a delicious four-course meal quickly becomes the scene of a gripping mystery . Interact with live actors, uncover secrets, and become part of the story as the evening unfolds around you.",
+      "venue": "Hyatt Place, Luxe Convention Centre",
+      "url": "https://www.visitmississauga.ca/event/the-perfect-bite-19/",
+      "start": "2026-12-19T18:00:00.000Z",
+      "end": "2026-12-19T18:00:00.000Z",
       "source": "Visit Mississauga",
       "sourceUrl": "https://www.visitmississauga.ca/events/"
     }
