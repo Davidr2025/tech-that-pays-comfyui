@@ -1,17 +1,7 @@
 {
-  "updatedAt": "2026-12-12T07:50:05.453Z",
+  "updatedAt": "2026-12-12T11:50:28.175Z",
   "windowDays": 14,
   "items": [
-    {
-      "title": "Community Coffee Hour",
-      "summary": "A great cup of coffee starts with the bean, but it doesn't end there. Join us for a relaxed workshop by Misk, a specialty coffee cart serving the GTA area where you'll what actually goes into the great cup of coffee that we all look forward to! Yazen and Mona from Misk will walk you through the whole journey: the beans, the ingredients, the equipment, the care that goes into putting it all together, the passion behind the counter, and the experience of the guest on the other side of it.",
-      "venue": "Small Arms Inspection Building",
-      "url": "https://www.visitmississauga.ca/event/community-coffee-hour/",
-      "start": "2026-12-12T09:30:00.000Z",
-      "end": "2026-12-12T10:30:00.000Z",
-      "source": "Visit Mississauga",
-      "sourceUrl": "https://www.visitmississauga.ca/events/"
-    },
     {
       "title": "The Pottery Hut Presents: Ceramic Holiday Market",
       "summary": "Discover the creativity of local makers at The Pottery Hut’s Ceramic Holiday Market . This festive event brings together talented ceramic artists showcasing a beautiful selection of handcrafted pottery, home décor, ornaments, tableware, and unique gifts. Whether you're searching for the perfect present or looking to add something special to your own collection, you'll find thoughtfully made pieces created with care, craftsmanship, and heart.",
@@ -121,6 +111,16 @@
       "end": "2026-12-16T19:30:00.000Z",
       "source": "Visit Mississauga",
       "sourceUrl": "https://www.visitmississauga.ca/events/"
+    },
+    {
+      "title": "Indoor Composting with Vermicompost",
+      "summary": "Learn about indoor composting with vermicompost!",
+      "venue": "Port Credit Library",
+      "url": "https://www.eventbrite.ca/e/indoor-composting-with-vermicompost-tickets-2001086902794",
+      "start": "2026-12-16T22:30:00.000Z",
+      "end": "2026-12-17T00:00:00.000Z",
+      "source": "Eventbrite",
+      "sourceUrl": "https://www.eventbrite.ca/"
     }
   ]
 }
