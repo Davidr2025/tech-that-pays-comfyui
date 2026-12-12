@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-12T11:50:28.175Z",
+  "updatedAt": "2026-12-12T15:50:31.370Z",
   "windowDays": 14,
   "items": [
     {
@@ -9,26 +9,6 @@
       "url": "https://www.visitmississauga.ca/event/the-pottery-hut-presents-ceramic-holiday-market/",
       "start": "2026-12-12T10:00:00.000Z",
       "end": "2026-12-12T17:00:00.000Z",
-      "source": "Visit Mississauga",
-      "sourceUrl": "https://www.visitmississauga.ca/events/"
-    },
-    {
-      "title": "Stitch a Snowflake",
-      "summary": "Create your own embroidered snowflake while learning the fundamentals of embroidery. Perfect for beginners, this workshop will introduce you to essential embroidery techniques, including hoop setup, working with thread, and a selection of versatile stitches. As your design takes shape, you'll discover how simple stitches can be combined to create beautiful texture and detail.",
-      "venue": "Small Arms Inspection Building",
-      "url": "https://www.visitmississauga.ca/event/stitch-a-snowflake/",
-      "start": "2026-12-12T10:00:00.000Z",
-      "end": "2026-12-12T12:30:00.000Z",
-      "source": "Visit Mississauga",
-      "sourceUrl": "https://www.visitmississauga.ca/events/"
-    },
-    {
-      "title": "Drop-in: Holiday Puzzle Ornaments",
-      "summary": "Get festive this holiday season in this free hands-on, drop in workshop facilitated by Oakville Galleries! Participants will use colourful upcycled puzzle pieces and collage them to create festive decorations, creating their own unique holiday ornaments in the shape of trees, wreaths, and more. Experiment with colour, texture, and layering to design one-of-a-kind keepsakes. Add finishing touches with decorative details and ribbons so the creations can be hung up at home or gifted to someone special. Perfect for all ages.",
-      "venue": "Small Arms Inspection Building",
-      "url": "https://www.visitmississauga.ca/event/drop-in-holiday-puzzle-ornaments/",
-      "start": "2026-12-12T10:00:00.000Z",
-      "end": "2026-12-12T14:00:00.000Z",
       "source": "Visit Mississauga",
       "sourceUrl": "https://www.visitmississauga.ca/events/"
     },
@@ -121,6 +101,26 @@
       "end": "2026-12-17T00:00:00.000Z",
       "source": "Eventbrite",
       "sourceUrl": "https://www.eventbrite.ca/"
+    },
+    {
+      "title": "Movies at the Hub: Fantastic Mr. Fox",
+      "summary": "Catch a screening of Fantastic Mr. Fox (2009) as part of Movies at the Hub, a community film series that brings people together through great movies and shared experiences. Based on Roald Dahl's beloved novel and directed by Wes Anderson, this witty stop-motion adventure follows the clever Mr. Fox as one last daring heist sparks an unforgettable showdown with three determined farmers. Filled with humour, heart, and stunning animation, it's a film the whole family can enjoy.",
+      "venue": "Small Arms Inspection Building",
+      "url": "https://www.visitmississauga.ca/event/movies-at-the-hub-fantastic-mr-fox/",
+      "start": "2026-12-17T19:15:00.000Z",
+      "end": "2026-12-17T21:30:00.000Z",
+      "source": "Visit Mississauga",
+      "sourceUrl": "https://www.visitmississauga.ca/events/"
+    },
+    {
+      "title": "Holiday Soul with Mississauga Symphony Orchestra",
+      "summary": "Experience the magic of the season with Holiday Soul , a festive evening where beloved Christmas classics are reimagined with the energy, passion, and soul of R&B. On December 18 , award-winning entertainer Sean Jones joins the Mississauga Symphony Orchestra , his dynamic 7-piece band, and special guests Juno Award winner Divine Brown and Order of Canada recipient Jackie Richardson for an unforgettable holiday celebration at the Living Arts Centre .",
+      "venue": "Living Arts Centre",
+      "url": "https://www.visitmississauga.ca/event/holiday-soul-with-mississauga-symphony-orchestra/",
+      "start": "2026-12-18T20:00:00.000Z",
+      "end": "2026-12-18T22:30:00.000Z",
+      "source": "Visit Mississauga",
+      "sourceUrl": "https://www.visitmississauga.ca/events/"
     }
   ]
 }
