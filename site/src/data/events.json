@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-13T14:51:10.842Z",
+  "updatedAt": "2026-12-13T18:50:44.593Z",
   "windowDays": 14,
   "items": [
     {
@@ -9,26 +9,6 @@
       "url": "https://www.visitmississauga.ca/event/8th-annual-family-jingle-mingle/",
       "start": "2026-12-13T10:00:00.000Z",
       "end": "2026-12-13T20:00:00.000Z",
-      "source": "Visit Mississauga",
-      "sourceUrl": "https://www.visitmississauga.ca/events/"
-    },
-    {
-      "title": "Superfood of the Season: Discover Himalayan Tartary Buckwheat",
-      "summary": "Have you ever heard of Himalayan Tartary Buckwheat? Despite its name, it’s not related to wheat! This fascinating, naturally gluten-free, plant-based ingredient might surprise you with just how many delicious ways it can be enjoyed. Join Chris Li, founder of Bitter Better Canada and a passionate foodie, for a cozy, interactive tasting experience exploring the wonderful world of Himalayan Tartary Buckwheat (HTB).",
-      "venue": "Small Arms Inspection Building",
-      "url": "https://www.visitmississauga.ca/event/superfood-of-the-season-discover-himalayan-tartary-buckwheat/",
-      "start": "2026-12-13T15:30:00.000Z",
-      "end": "2026-12-13T16:30:00.000Z",
-      "source": "Visit Mississauga",
-      "sourceUrl": "https://www.visitmississauga.ca/events/"
-    },
-    {
-      "title": "The Perfect Bite",
-      "summary": "The Perfect Bite , presented by Secret City in collaboration with Netflix , brings its sold-out murder mystery dinner experience to Mississauga, inspired by the thrilling world of Netflix's Glass Onion: A Knives Out Mystery. Step into an exclusive culinary event hosted by acclaimed Chef Maribelle Moore , where a delicious four-course meal quickly becomes the scene of a gripping mystery . Interact with live actors, uncover secrets, and become part of the story as the evening unfolds around you.",
-      "venue": "Hyatt Place, Luxe Convention Centre",
-      "url": "https://www.visitmississauga.ca/event/the-perfect-bite-18/",
-      "start": "2026-12-13T18:00:00.000Z",
-      "end": "2026-12-13T18:00:00.000Z",
       "source": "Visit Mississauga",
       "sourceUrl": "https://www.visitmississauga.ca/events/"
     },
@@ -109,6 +89,16 @@
       "url": "https://www.visitmississauga.ca/event/a-holiday-afternoon-with-avery-raquel/",
       "start": "2026-12-20T03:00:00.000Z",
       "end": "2026-12-20T03:30:00.000Z",
+      "source": "Visit Mississauga",
+      "sourceUrl": "https://www.visitmississauga.ca/events/"
+    },
+    {
+      "title": "The Perfect Bite",
+      "summary": "The Perfect Bite , presented by Secret City in collaboration with Netflix , brings its sold-out murder mystery dinner experience to Mississauga, inspired by the thrilling world of Netflix's Glass Onion: A Knives Out Mystery. Step into an exclusive culinary event hosted by acclaimed Chef Maribelle Moore , where a delicious four-course meal quickly becomes the scene of a gripping mystery . Interact with live actors, uncover secrets, and become part of the story as the evening unfolds around you.",
+      "venue": "Hyatt Place, Luxe Convention Centre",
+      "url": "https://www.visitmississauga.ca/event/the-perfect-bite-20/",
+      "start": "2026-12-27T18:00:00.000Z",
+      "end": "2026-12-27T18:00:00.000Z",
       "source": "Visit Mississauga",
       "sourceUrl": "https://www.visitmississauga.ca/events/"
     }
