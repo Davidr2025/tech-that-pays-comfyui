@@ -1,17 +1,7 @@
 {
-  "updatedAt": "2026-12-13T06:50:15.634Z",
+  "updatedAt": "2026-12-13T10:50:36.632Z",
   "windowDays": 14,
   "items": [
-    {
-      "title": "Begin With Breath: Morning Yoga",
-      "summary": "Synchronized Flow begins with a calming meditation, followed by a mindful Vinyasa Slow Flow featuring a series of asanas designed to build strength, balance, flexibility, and presence. The session concludes with nourishing Yin postures that encourage deep release and relaxation.",
-      "venue": "Small Arms Inspection Building",
-      "url": "https://www.visitmississauga.ca/event/begin-with-breath-morning-yoga-2/",
-      "start": "2026-12-13T09:15:00.000Z",
-      "end": "2026-12-13T10:15:00.000Z",
-      "source": "Visit Mississauga",
-      "sourceUrl": "https://www.visitmississauga.ca/events/"
-    },
     {
       "title": "8th Annual Family Jingle & Mingle",
       "summary": "m. m. at Kidz at Play in Mississauga. Families can enjoy a day filled with festive fun, including meet-and-greets with Santa and Mrs. Claus, The Grinch, Mickey and Minnie, Rumi, Superman, Spider-Gwen, and Bolt the robotic dog. The event also features live entertainment, including a magician and interactive activities for all ages.",
@@ -119,6 +109,16 @@
       "url": "https://www.visitmississauga.ca/event/the-perfect-bite-19/",
       "start": "2026-12-19T18:00:00.000Z",
       "end": "2026-12-19T18:00:00.000Z",
+      "source": "Visit Mississauga",
+      "sourceUrl": "https://www.visitmississauga.ca/events/"
+    },
+    {
+      "title": "A Holiday Afternoon with Avery Raquel",
+      "summary": "Celebrate the season with an unforgettable evening of music as Canadian singer-songwriter Avery Raquel takes the stage with her signature blend of soulful originals and fresh interpretations of holiday favourites. Drawing inspiration from R&B, jazz, and Alternative Soul, Avery delivers a warm and uplifting performance that puts a unique spin on seasonal classics. Joined by a talented live band, her captivating vocals and engaging stage presence create a festive atmosphere filled with energy, emotion, and charm.",
+      "venue": "Meadowvale Theatre",
+      "url": "https://www.visitmississauga.ca/event/a-holiday-afternoon-with-avery-raquel/",
+      "start": "2026-12-20T03:00:00.000Z",
+      "end": "2026-12-20T03:30:00.000Z",
       "source": "Visit Mississauga",
       "sourceUrl": "https://www.visitmississauga.ca/events/"
     }
