@@ -1,27 +1,7 @@
 {
-  "updatedAt": "2026-12-16T16:50:46.555Z",
+  "updatedAt": "2026-12-16T19:55:50.633Z",
   "windowDays": 14,
   "items": [
-    {
-      "title": "Midday Melodies: Kuné Quartet",
-      "summary": "Recharge your mind and soul with a cozy midday concert series - your perfect lunch hour escape.",
-      "venue": "Maker Stage, Hazel McCallion Central Library",
-      "url": "https://www.eventbrite.ca/e/midday-melodies-kune-quartet-tickets-2000456741966",
-      "start": "2026-12-16T17:00:00.000Z",
-      "end": "2026-12-16T18:00:00.000Z",
-      "source": "Eventbrite",
-      "sourceUrl": "https://www.eventbrite.ca/"
-    },
-    {
-      "title": "Elvis – The Wonderful World Of Christmas",
-      "summary": "Internationally acclaimed Elvis tribute artist Steve Michaels brings the timeless music and charisma of Elvis Presley to the stage for a festive holiday performance. Enjoy an evening filled with iconic hits, fan favourites, and beloved seasonal classics that capture the spirit of the King of Rock ‘n’ Roll. Celebrate the most wonderful time of the year with a show full of holiday cheer, nostalgia, and unforgettable entertainment.",
-      "venue": "Meadowvale Theatre",
-      "url": "https://www.visitmississauga.ca/event/elvis-the-wonderful-world-of-christmas/",
-      "start": "2026-12-16T19:30:00.000Z",
-      "end": "2026-12-16T19:30:00.000Z",
-      "source": "Visit Mississauga",
-      "sourceUrl": "https://www.visitmississauga.ca/events/"
-    },
     {
       "title": "Indoor Composting with Vermicompost",
       "summary": "Learn about indoor composting with vermicompost!",
