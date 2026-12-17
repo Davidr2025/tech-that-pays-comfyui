@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-17T17:10:04.510Z",
+  "updatedAt": "2026-12-17T20:50:43.869Z",
   "windowDays": 14,
   "items": [
     {
@@ -59,6 +59,26 @@
       "url": "https://www.visitmississauga.ca/event/the-perfect-bite-20/",
       "start": "2026-12-27T18:00:00.000Z",
       "end": "2026-12-27T18:00:00.000Z",
+      "source": "Visit Mississauga",
+      "sourceUrl": "https://www.visitmississauga.ca/events/"
+    },
+    {
+      "title": "NYE 2027, Fireworks presented by Tim Hortons",
+      "summary": "Ring in 2027 at Celebration Square with an exciting evening of family-friendly fun, live entertainment, and a spectacular midnight fireworks show! From skating under the stars and delicious eats from local food vendors to energetic performances and festive celebrations, this New Year's Eve event promises something for everyone. As the family festivities wrap up, the celebration shifts into high gear with an evening of live music and unforgettable performances hosted by Selena Jasmine and Scott Willats.",
+      "venue": "Mississauga Celebration Square",
+      "url": "https://www.visitmississauga.ca/event/nye-2027-fireworks-presented-by-tim-hortons/",
+      "start": "2026-12-31T20:00:00.000Z",
+      "end": "2026-12-31T23:59:00.000Z",
+      "source": "Visit Mississauga",
+      "sourceUrl": "https://www.visitmississauga.ca/events/"
+    },
+    {
+      "title": "The Black Tie Affair at the Hyatt: New Year's Eve Gala 2026",
+      "summary": "Ring in 2027 at The Black Tie Affair, an elegant New Year's Eve gala presented by Exclusive Entertainment Events Inc. at Hyatt Place Toronto/Mississauga Centre from 8:00 pm – 3:00 am. The evening features a special live performance by two-time JUNO Award winner Liberty Silver, music from Toronto's premier club and radio DJs, and a live midnight countdown in an upscale, celebratory setting. Champagne is available for purchase at the bar.",
+      "venue": "Hyatt Place Toronto/Mississauga Centre",
+      "url": "https://www.visitmississauga.ca/event/the-black-tie-affair-at-the-hyatt-new-years-eve-gala-2026/",
+      "start": "2026-12-31T20:00:00.000Z",
+      "end": "2026-12-31T20:00:00.000Z",
       "source": "Visit Mississauga",
       "sourceUrl": "https://www.visitmississauga.ca/events/"
     }
