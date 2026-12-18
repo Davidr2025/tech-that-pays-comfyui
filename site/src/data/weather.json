@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-18T00:50:08.894Z",
+  "updatedAt": "2026-12-18T01:30:01.164Z",
   "source": "Open-Meteo",
   "sourceUrl": "https://open-meteo.com/",
   "current": {
@@ -19,11 +19,11 @@
     },
     {
       "date": "2026-12-18",
-      "max": 4,
+      "max": 3,
       "min": -1,
-      "precipChance": 13,
-      "text": "Light drizzle",
-      "icon": "🌦️"
+      "precipChance": 14,
+      "text": "Overcast",
+      "icon": "☁️"
     },
     {
       "date": "2026-12-19",
