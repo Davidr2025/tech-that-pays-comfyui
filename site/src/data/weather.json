@@ -1,12 +1,12 @@
 {
-  "updatedAt": "2026-12-19T00:52:02.256Z",
+  "updatedAt": "2026-12-19T01:16:01.120Z",
   "source": "Open-Meteo",
   "sourceUrl": "https://open-meteo.com/",
   "current": {
-    "temp": 0,
+    "temp": -1,
     "feelsLike": -5,
-    "text": "Clear",
-    "icon": "☀️"
+    "text": "Mainly clear",
+    "icon": "🌤️"
   },
   "days": [
     {
