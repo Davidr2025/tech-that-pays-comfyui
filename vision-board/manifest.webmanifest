@@ -1,0 +1,17 @@
+{
+  "name": "LSFG Command Center",
+  "short_name": "Command",
+  "description": "David's Vision Board and Agent Hub",
+  "start_url": "/board.html",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#F5F3EC",
+  "theme_color": "#223A70",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Agent Hub", "url": "/agents.html", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] }
+  ]
+}

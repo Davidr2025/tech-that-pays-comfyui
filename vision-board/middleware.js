@@ -5,7 +5,12 @@
 import { next } from "@vercel/edge";
 import { requestIsAuthed } from "./lib/auth.js";
 
-const PUBLIC_PATHS = new Set(["/login.html", "/api/login"]);
+// The PWA files carry no data; browsers fetch the manifest and icons without the cookie.
+// /api/hub-mcp is where agents connect: it checks each agent's own key itself (api/hub-mcp.js).
+const PUBLIC_PATHS = new Set([
+  "/login.html", "/api/login", "/api/hub-mcp",
+  "/manifest.webmanifest", "/sw.js", "/icons/icon-192.png", "/icons/icon-512.png", "/icons/apple-touch-icon.png"
+]);
 
 export default async function middleware(request) {
   const { pathname } = new URL(request.url);

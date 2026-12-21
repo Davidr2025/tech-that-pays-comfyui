@@ -41,6 +41,9 @@ Mastermind, Limitless Wealth Community).
   `Scratchpad Notes`, `Vision Board Activity`, `Sessions Inbox`.
   - Tech That Pays' CEO view reads (read-only) from the separate
     **LSFG Video Pipeline** base (`appKvNW8liQGtejmQ`), table `Videos`.
+  - `agents.html` is the **Agent Hub**: a group chat where David's AI assistants (Duet, Grok, Muse...)
+    hand work to each other through an MCP server at `api/hub-mcp.js`, with Neon `hub_*` tables.
+    Extend it rather than building another agent-messaging app.
   - `mississauga-insider.html` is Mississauga Insider's CEO view —
     generated (not hand-written) by `site/scripts/build-dashboard.mjs`,
     which lives in the `site/` project even though its output lands
