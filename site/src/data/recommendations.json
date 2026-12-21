@@ -261,6 +261,33 @@
       "source": "Mississauga Library System",
       "sourceUrl": "https://www.mississauga.ca/library/locations/burnhamthorpe-library/",
       "tag": "Free · Indoor"
+    },
+    {
+      "title": "Browse the stacks at Woodlands Library",
+      "summary": "A Mississauga Library System branch beside Woodlands Secondary School, between Dundas Street and Burnhamthorpe Road. The library first opened on April 7, 1975, then moved into its current building at 3255 Erindale Station Road, at the corner of McBride Avenue, when it officially reopened there on June 21, 2014. Like every branch in the Mississauga Library System, it stays free to enter and use.",
+      "venue": "Woodlands Library, 3255 Erindale Station Road",
+      "url": "https://www.mississauga.ca/library/locations/woodlands-library/",
+      "source": "Mississauga Library System",
+      "sourceUrl": "https://www.mississauga.ca/library/locations/woodlands-library/",
+      "tag": "Free · Indoor"
+    },
+    {
+      "title": "Walk or cycle the Etobicoke Creek Trail",
+      "summary": "A free paved multi-use trail that follows Etobicoke Creek along Mississauga's eastern edge, running in part through land owned by Toronto Pearson International Airport. A city project completed in 2017 paved and widened an 11-kilometre stretch between Burnhamthorpe Road and the Brampton border, adding rest areas along the way. From there, the trail continues north as part of a longer cross-boundary route into Brampton.",
+      "venue": "Etobicoke Creek Trail, Mississauga's eastern edge",
+      "url": "https://www.mississauga.ca/projects-and-strategies/city-projects/etobicoke-creek-trail-improvements/",
+      "source": "City of Mississauga",
+      "sourceUrl": "https://www.mississauga.ca/projects-and-strategies/city-projects/etobicoke-creek-trail-improvements/",
+      "tag": "Free · Trail"
+    },
+    {
+      "title": "Play a pickup game or cool off at Garnetwood Park",
+      "summary": "A large Ward 3 park with a multi-use sport court, a playground, an 11-versus-11 soccer field and two softball diamonds, open daily from dawn until 11 p.m. The city finished a new accessible spray pad there in 2023, and local news outlets have reported further additions since, including basketball nets, a leash-free dog area and a new four-court tennis facility. The spray pad runs seasonally each summer, but the rest of the park's free amenities stay open year-round.",
+      "venue": "Garnetwood Park, 1996 Rathburn Road East",
+      "url": "https://mississauga.ca/?p=40892",
+      "source": "City of Mississauga",
+      "sourceUrl": "https://mississauga.ca/?p=40892",
+      "tag": "Free · Park"
     }
   ]
 }
