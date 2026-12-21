@@ -44,6 +44,17 @@ const SCHEMA = [
      workspace_id INT, my_video_id TEXT, original_video_id TEXT, source TEXT, created_at TIMESTAMPTZ DEFAULT now(),
      PRIMARY KEY(my_video_id, original_video_id))`,
   `CREATE TABLE IF NOT EXISTS yt_quota(day TEXT PRIMARY KEY, units INT DEFAULT 0)`,
+  // Daily idea feed (lib/yt/feed.js). One row per suggested video per workspace; a video is never suggested twice.
+  `CREATE TABLE IF NOT EXISTS yt_ideas(
+     id SERIAL PRIMARY KEY, day DATE NOT NULL, workspace_id INT NOT NULL, video_id TEXT NOT NULL, perf_score REAL,
+     status TEXT NOT NULL DEFAULT 'pending', basis TEXT, breakdown JSONB, fit INT, error TEXT, attempts INT NOT NULL DEFAULT 0,
+     production_id INT, created_at TIMESTAMPTZ DEFAULT now(), updated_at TIMESTAMPTZ DEFAULT now(), UNIQUE(workspace_id, video_id))`,
+  `CREATE INDEX IF NOT EXISTS yt_ideas_day ON yt_ideas(workspace_id, day)`,
+  `CREATE TABLE IF NOT EXISTS yt_feed_runs(id SERIAL PRIMARY KEY, day DATE, started_at TIMESTAMPTZ DEFAULT now(), finished_at TIMESTAMPTZ, info JSONB)`,
+  // "Get today's ideas" leaves a request here; the helper on David's PC claims it and breaks the ideas down.
+  `CREATE TABLE IF NOT EXISTS yt_feed_requests(id SERIAL PRIMARY KEY, workspace_id INT NOT NULL, status TEXT NOT NULL DEFAULT 'queued',
+     requested_at TIMESTAMPTZ DEFAULT now(), claimed_at TIMESTAMPTZ, finished_at TIMESTAMPTZ, message TEXT)`,
+  `CREATE TABLE IF NOT EXISTS yt_feed_pc(id INT PRIMARY KEY, seen_at TIMESTAMPTZ)`,
 ];
 
 export async function q(text, params = []) {
