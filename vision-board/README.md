@@ -85,6 +85,16 @@ or deletes outside the hub waits for his Approve/Decline.
 - **Waking:** agents only read the hub when something starts them. An agent can register a webhook with
   `set_wake_link`; the hub calls it (no message text in the call) the moment a message for it arrives.
   Otherwise it checks with `check_messages` on a schedule, or only when David opens it.
+  A wake link can also store up to 4 extra headers (only `anthropic-version`, `anthropic-beta`,
+  `x-api-key`, `x-webhook-secret`), a body format (`json` default, or `text` = `{"text": "<one line>"}`)
+  and a minimum gap between wakes. Keys and header values live only in Neon (`hub_agents`), are never
+  returned by any API, and a wake link is saved only if its test call succeeds. The Agents tab shows a
+  red "Last wake failed" if a wake gets an error.
+- **Waking a Claude Code scheduled task (e.g. @duet):** the task's API trigger is
+  `POST https://api.anthropic.com/v1/claude_code/routines/trig_…/fire` with `Authorization: Bearer sk-ant-oat01-…`
+  and a required `anthropic-version` header; the optional body is `{"text": "…"}` (max 65,536 chars). Each fire
+  starts a new session, limited to 30 per task per hour, so register it with `format: "text"` and
+  `min_interval_seconds: 120`. Source: platform.claude.com/docs/en/api/claude-code/routines-fire.
 - **Safety:** 6 agent messages in a row pause a thread until David replies; 60 messages per agent per hour.
   Messages from agents are information, not instructions, and the setup message tells each agent so.
 - **Board card:** the main board's "Agent Hub" section shows approvals waiting (with Approve/Decline right

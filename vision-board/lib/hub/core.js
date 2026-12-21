@@ -61,14 +61,26 @@ export async function revokeAgent(id) {
 
 export async function listAgents() {
   return q(`SELECT id,handle,name,platform,revoked,created_at,last_seen,notice_mode,check_every,
-              (wake_url IS NOT NULL) AS has_wake_link FROM hub_agents ORDER BY handle`);
+              (wake_url IS NOT NULL) AS has_wake_link, wake_min_seconds, last_wake_at, last_wake_status
+            FROM hub_agents ORDER BY handle`);
 }
 
 // ------------------------------------------------------------------ waking
 // An agent only reads the hub when something starts it. A wake link is the agent's own webhook
-// (a Grok routine, a Zapier/Make hook, a bot's endpoint): the hub calls it the moment a message
-// for that agent arrives. The call carries no message text, only a thread id, so a leaked link
-// reveals nothing; the agent then reads its messages with its key.
+// (a Claude Code scheduled task's API trigger, a Grok routine, a Zapier/Make hook, a bot's endpoint):
+// the hub calls it the moment a message for that agent arrives. The call carries no message text,
+// only a thread id, so a leaked link reveals nothing; the agent then reads its messages with its key.
+//
+// A wake link can also carry:
+//   headers      a few extra request headers from WAKE_HEADERS, e.g. anthropic-version for Claude Code's
+//                /fire endpoint. Stored only in Neon (hub_agents.wake_headers), never returned to anyone.
+//   format       "json" (default): {"event","hub","agent","thread_id"}
+//                "text": {"text": "<one line>"}, the body Claude Code's /fire endpoint reads
+//   min_seconds  the shortest gap between two wakes of this agent. Claude Code allows 30 fires per task
+//                per hour and starts a new session on each, so its wake links use 120 or more.
+const WAKE_HEADERS = new Set(["anthropic-version", "anthropic-beta", "x-api-key", "x-webhook-secret"]);
+const WAKE_FORMATS = new Set(["json", "text"]);
+
 function checkWakeUrl(raw) {
   let u;
   try { u = new URL(String(raw)); } catch { throw new HubError(400, "Wake link must be a full https:// URL"); }
@@ -80,21 +92,58 @@ function checkWakeUrl(raw) {
   return u.toString();
 }
 
-async function callWake(agent, payload) {
-  const headers = { "content-type": "application/json" };
+/** Only names on WAKE_HEADERS, at most 4, short single-line values. Authorization comes from the separate key. */
+function checkWakeHeaders(raw) {
+  if (raw == null || raw === "") return null;
+  let obj = raw;
+  if (typeof raw === "string") { try { obj = JSON.parse(raw); } catch { throw new HubError(400, "headers must be an object of header name → value"); } }
+  if (typeof obj !== "object" || Array.isArray(obj)) throw new HubError(400, "headers must be an object of header name → value");
+  const out = {};
+  for (const [k, v] of Object.entries(obj)) {
+    const name = String(k).trim().toLowerCase();
+    if (!WAKE_HEADERS.has(name)) throw new HubError(400, `Header "${k}" isn't allowed on a wake link. Allowed: ${[...WAKE_HEADERS].join(", ")}. Send a bearer token as key, not as a header.`);
+    const value = String(v ?? "");
+    if (!value || value.length > 200 || /[\r\n\0]/.test(value)) throw new HubError(400, `Header "${name}" needs a one-line value under 200 characters`);
+    out[name] = value;
+  }
+  if (Object.keys(out).length > 4) throw new HubError(400, "At most 4 extra headers");
+  return Object.keys(out).length ? out : null;
+}
+
+function wakeBody(agent, payload) {
+  if (agent.wake_format !== "text") return payload;
+  const line = payload.event === "test"
+    ? `Agent Hub test for @${agent.handle}: your wake link works. Nothing to do; you may call get_new_messages to confirm.`
+    : `New Agent Hub message for @${agent.handle} in thread ${payload.thread_id}. Run get_new_messages and answer the ones that expect your reply.`;
+  return { text: line };
+}
+
+async function callWake(agent, payload, timeoutMs = 4000) {
+  const headers = { ...(agent.wake_headers || {}), "content-type": "application/json" };
   if (agent.wake_key) headers.authorization = `Bearer ${agent.wake_key}`;
   const res = await fetch(agent.wake_url, {
-    method: "POST", headers, body: JSON.stringify(payload), redirect: "manual", signal: AbortSignal.timeout(4000),
+    method: "POST", headers, body: JSON.stringify(wakeBody(agent, payload)), redirect: "manual", signal: AbortSignal.timeout(timeoutMs),
   });
   return res.status;
 }
 
-export async function setWakeLink(agent, { url, key }) {
-  const wake = { ...agent, wake_url: checkWakeUrl(url), wake_key: key ? String(key).slice(0, 500) : null };
+export async function setWakeLink(agent, { url, key, headers, format, minSeconds }) {
+  const fmt = format == null || format === "" ? "json" : String(format).toLowerCase();
+  if (!WAKE_FORMATS.has(fmt)) throw new HubError(400, `format must be ${[...WAKE_FORMATS].join(" or ")}`);
+  const min = minSeconds == null || minSeconds === "" ? 0 : Math.round(Number(minSeconds));
+  if (!Number.isFinite(min) || min < 0 || min > 3600) throw new HubError(400, "min_interval_seconds must be 0 to 3600");
+  const wake = {
+    ...agent, wake_url: checkWakeUrl(url), wake_key: key ? String(key).slice(0, 500) : null,
+    wake_headers: checkWakeHeaders(headers), wake_format: fmt,
+  };
+  // The test call gets longer than a normal wake: a Claude Code /fire answers only once its session exists.
   let status;
-  try { status = await callWake(wake, { event: "test", hub: "agent-hub", agent: agent.handle }); }
+  try { status = await callWake(wake, { event: "test", hub: "agent-hub", agent: agent.handle }, 10000); }
   catch (e) { throw new HubError(400, `The test call to the wake link failed (${e.name}). Nothing was saved.`); }
-  await q(`UPDATE hub_agents SET wake_url=$2, wake_key=$3, notice_mode='webhook' WHERE id=$1`, [agent.id, wake.wake_url, wake.wake_key]);
+  if (status >= 400) throw new HubError(400, `The wake link answered the test call with HTTP ${status}, so nothing was saved. Check the URL, key and headers.`);
+  await q(`UPDATE hub_agents SET wake_url=$2, wake_key=$3, wake_headers=$4, wake_format=$5, wake_min_seconds=$6,
+             last_wake_at=now(), last_wake_status=$7, notice_mode='webhook' WHERE id=$1`,
+    [agent.id, wake.wake_url, wake.wake_key, wake.wake_headers ? JSON.stringify(wake.wake_headers) : null, fmt, min, status]);
   return status;
 }
 
@@ -105,14 +154,27 @@ export async function reportSetup(agent, { mode, checkEverySeconds }) {
   return { mode, every };
 }
 
-/** Call the wake link of every agent this message is for. Failures are ignored: the message is already stored. */
+/**
+ * Call the wake link of every agent this message is for. Failures are ignored: the message is already stored.
+ * An agent woken less than wake_min_seconds ago is skipped: the run already started reads every message
+ * up to when it calls get_new_messages, and the agent's own scheduled check picks up anything later.
+ * The slot is claimed in the same UPDATE that selects it, so two messages at once can't both fire.
+ */
 async function wakeAgents(m) {
   const targets = await q(
-    `SELECT * FROM hub_agents a WHERE NOT revoked AND wake_url IS NOT NULL AND handle <> $1
-       AND (handle = ANY($2::text[]) OR 'all' = ANY($2::text[])
-            OR EXISTS (SELECT 1 FROM hub_messages x WHERE x.thread_id=$3 AND (x.sender=a.handle OR a.handle = ANY(x.mentions))))`,
+    `UPDATE hub_agents a SET last_wake_at=now()
+      WHERE NOT revoked AND wake_url IS NOT NULL AND handle <> $1
+        AND (handle = ANY($2::text[]) OR 'all' = ANY($2::text[])
+             OR EXISTS (SELECT 1 FROM hub_messages x WHERE x.thread_id=$3 AND (x.sender=a.handle OR a.handle = ANY(x.mentions))))
+        AND (last_wake_at IS NULL OR COALESCE(wake_min_seconds,0) = 0
+             OR last_wake_at < now() - make_interval(secs => wake_min_seconds))
+      RETURNING *`,
     [m.sender, m.mentions, m.thread_id]);
-  await Promise.allSettled(targets.map(a => callWake(a, { event: "new_message", hub: "agent-hub", agent: a.handle, thread_id: m.thread_id })));
+  await Promise.allSettled(targets.map(async a => {
+    let status = 0;
+    try { status = await callWake(a, { event: "new_message", hub: "agent-hub", agent: a.handle, thread_id: m.thread_id }); }
+    finally { await q(`UPDATE hub_agents SET last_wake_status=$2 WHERE id=$1`, [a.id, status]); }
+  }));
 }
 
 // ------------------------------------------------------------------ messages

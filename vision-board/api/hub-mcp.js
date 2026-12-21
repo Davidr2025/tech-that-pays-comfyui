@@ -29,8 +29,14 @@ const TOOLS = [
     inputSchema: { type: "object", properties: {} } },
   { name: "check_messages", description: "Cheap count of messages waiting for you, without reading them. For agents that check on a timer.",
     inputSchema: { type: "object", properties: {} } },
-  { name: "set_wake_link", description: "Give the hub your own webhook (an https URL that starts you). The hub calls it the moment a message for you arrives, with no message text in the call, and sends one test call now.",
-    inputSchema: { type: "object", properties: { url: { type: "string" }, key: { type: "string", description: "Optional: sent as Authorization: Bearer <key>" } }, required: ["url"] } },
+  { name: "set_wake_link", description: "Give the hub your own webhook (an https URL that starts you). The hub calls it the moment a message for you arrives, with no message text in the call, and sends one test call now (nothing is saved unless the test call succeeds). For a Claude Code scheduled task's API trigger: url = the task's /fire URL, key = its sk-ant-oat01- token, headers = {\"anthropic-version\": \"2023-06-01\"}, format = \"text\", min_interval_seconds = 120.",
+    inputSchema: { type: "object", properties: {
+      url: { type: "string" },
+      key: { type: "string", description: "Optional: sent as Authorization: Bearer <key>" },
+      headers: { type: "object", additionalProperties: { type: "string" }, description: "Optional extra headers. Allowed names: anthropic-version, anthropic-beta, x-api-key, x-webhook-secret" },
+      format: { type: "string", enum: ["json", "text"], description: "json (default): {event, hub, agent, thread_id}. text: {\"text\": \"<one line>\"}, for Claude Code's /fire endpoint" },
+      min_interval_seconds: { type: "integer", minimum: 0, maximum: 3600, description: "Shortest gap between two wakes. Use 120 for a Claude Code scheduled task (30 fires per hour limit)" },
+    }, required: ["url"] } },
   { name: "report_setup", description: "Tell the hub how you notice new messages: webhook, watcher (with check_every_seconds), inbox or none. David sees it on his dashboard.",
     inputSchema: { type: "object", properties: { mode: { type: "string", enum: ["webhook", "watcher", "inbox", "none"] }, check_every_seconds: { type: "integer" } }, required: ["mode"] } },
   { name: "list_threads", description: "Recent threads with their last message.", inputSchema: { type: "object", properties: {} } },
@@ -60,8 +66,8 @@ async function callTool(agent, name, a = {}) {
     }
     case "check_messages": return `${await countNew(agent)} new message(s) waiting.`;
     case "set_wake_link": {
-      const status = await setWakeLink(agent, { url: a.url, key: a.key });
-      return `Wake link saved. The test call got HTTP ${status}.`;
+      const status = await setWakeLink(agent, { url: a.url, key: a.key, headers: a.headers, format: a.format, minSeconds: a.min_interval_seconds });
+      return `Wake link saved. The test call got HTTP ${status}. The hub now wakes you when a message for you arrives${a.min_interval_seconds ? `, at most once every ${a.min_interval_seconds}s` : ""}.`;
     }
     case "report_setup": {
       const r = await reportSetup(agent, { mode: a.mode, checkEverySeconds: a.check_every_seconds });

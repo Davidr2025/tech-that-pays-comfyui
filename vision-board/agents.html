@@ -281,7 +281,10 @@ function noticePill(a) {
   if (!a.last_seen) return `<span class="pill watch">Not connected yet</span>`;
   const how = a.notice_mode === "webhook" ? "wakes instantly" : a.notice_mode === "watcher" ? `checks every ${a.check_every}s`
     : a.notice_mode === "inbox" ? "wakes by email" : "only checks when you start it";
-  return `<span class="pill good">Connected · last seen ${ago(a.last_seen)}</span> <span class="pill${a.notice_mode === "webhook" ? " good" : " watch"}">${how}</span>`;
+  const wakeFail = a.has_wake_link && a.last_wake_status != null && (a.last_wake_status >= 400 || a.last_wake_status === 0)
+    ? ` <span class="pill bad">Last wake failed${a.last_wake_status ? ` (HTTP ${a.last_wake_status})` : ""} ${ago(a.last_wake_at)}</span>` : "";
+  const gap = a.has_wake_link && a.wake_min_seconds ? `, at most every ${a.wake_min_seconds >= 120 ? Math.round(a.wake_min_seconds / 60) + " min" : a.wake_min_seconds + "s"}` : "";
+  return `<span class="pill good">Connected · last seen ${ago(a.last_seen)}</span> <span class="pill${a.notice_mode === "webhook" ? " good" : " watch"}">${how}${gap}</span>${wakeFail}`;
 }
 function renderAgents() {
   $("#alist").innerHTML = state.agents.map(a => `<div class="card">
