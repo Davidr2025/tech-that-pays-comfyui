@@ -73,7 +73,7 @@ button{font-family:inherit}
 }
 .logout-btn:hover{background:var(--surface-2);color:var(--ink)}
 
-main{flex:1;min-width:0;padding:34px 44px 90px}
+main{flex:1;min-width:0;padding:34px 44px 90px;overflow-wrap:anywhere}
 @media (max-width:860px){
   .sidebar{position:fixed;left:0;bottom:0;top:auto;width:100%;height:auto;flex-direction:row;
     border-right:none;border-top:1px solid var(--border);padding:10px 14px;z-index:20;overflow-x:auto}
@@ -82,6 +82,12 @@ main{flex:1;min-width:0;padding:34px 44px 90px}
   .navlinks a{white-space:nowrap}
   main{padding:22px 18px 100px}
   body{padding-bottom:64px}
+  /* Phone: the page itself never scrolls sideways. Long links and text wrap (see overflow-wrap above);
+     this is the safety net for anything wider that turns up later. Only the bottom menu (.sidebar,
+     overflow-x:auto) scrolls left and right. clip, where supported, does this without making the page
+     its own scroll box. */
+  html,body{overflow-x:hidden;overflow-x:clip}
+  .section-head{flex-wrap:wrap}
 }
 
 /* ===== Morning glance header ===== */
@@ -151,7 +157,7 @@ section{margin-bottom:56px;scroll-margin-top:24px}
 .btn-sm{padding:6px 11px;font-size:12.5px}
 
 /* ===== Present Build cards ===== */
-.card-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}
+.card-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));gap:16px}
 .pcard{
   position:relative;background:var(--surface);border:1px solid var(--border);border-radius:14px;
   padding:19px 20px 18px 22px;box-shadow:var(--shadow-sm);transition:box-shadow .15s ease, transform .15s ease;
@@ -188,7 +194,7 @@ section{margin-bottom:56px;scroll-margin-top:24px}
 .pcard-financials{display:flex;gap:18px;margin:14px 0 12px;padding-top:12px;border-top:1px solid var(--border)}
 .fin-block .n{font-size:16px;font-weight:600;font-variant-numeric:tabular-nums}
 .fin-block .l{font-size:11px;color:var(--muted)}
-.pcard-actions{display:flex;gap:8px;margin-top:14px}
+.pcard-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
 
 .fin-tile{
   display:block;text-decoration:none;background:var(--accent-soft);border:1.5px solid var(--accent);
@@ -262,7 +268,7 @@ section{margin-bottom:56px;scroll-margin-top:24px}
   flex:none;font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);
   width:70px;padding-top:2px;
 }
-.arow .amsg{flex:1;color:var(--ink)}
+.arow .amsg{flex:1;min-width:0;color:var(--ink);overflow-wrap:anywhere}
 .arow .awhen{flex:none;color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
 
 .empty{border:1px dashed var(--border-strong);border-radius:12px;padding:22px 24px;color:var(--ink-2);font-size:13.5px;line-height:1.6}
@@ -290,7 +296,7 @@ section{margin-bottom:56px;scroll-margin-top:24px}
 .modal-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:22px}
 
 /* ===== Run Skills ===== */
-.skills-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px}
+.skills-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(280px,100%),1fr));gap:16px}
 .skill-card{
   background:var(--surface);border:1px solid var(--border);border-radius:14px;
   padding:19px 20px 18px;box-shadow:var(--shadow-sm);
