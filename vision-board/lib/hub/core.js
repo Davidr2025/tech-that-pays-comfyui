@@ -1,5 +1,6 @@
 // Agent Hub logic shared by the dashboard API (api/hub.js) and the agents' MCP endpoint (api/hub-mcp.js).
 import { q, one } from "./db.js";
+import { notifyDavid } from "./push.js";
 
 export const HUMAN = "david";                // David's handle in every thread
 export const RESERVED = new Set([HUMAN, "all", "everyone", "system"]);
@@ -150,7 +151,50 @@ export async function postMessage({ threadId, sender, kind, body }) {
     [t.id, sender, kind, body, await mentionsIn(body)]);
   await q(`UPDATE hub_threads SET updated_at=now() WHERE id=$1`, [t.id]);
   await wakeAgents(m);
+  if (await isForDavid(m)) {
+    await notifyDavid({ urgent: /^@[a-z0-9_-]+ is asking @david for approval/.test(m.body) && kind === "system" }).catch(e => console.error("push", e));
+  }
   return m;
+}
+
+// ------------------------------------------------------------------ David's unread + summary
+// "For David" = an agent message that @mentions him or lands in a thread he started or wrote in,
+// or a hub notice that @mentions him (approval requests). His own messages and approval outcomes are not.
+const FOR_DAVID = `((m.sender_kind = 'agent' AND ('${HUMAN}' = ANY(m.mentions)
+                     OR m.thread_id IN (SELECT id FROM hub_threads WHERE created_by='${HUMAN}')
+                     OR m.thread_id IN (SELECT thread_id FROM hub_messages WHERE sender='${HUMAN}')))
+                  OR (m.sender_kind = 'system' AND '${HUMAN}' = ANY(m.mentions)))`;
+
+async function isForDavid(m) {
+  if (m.sender_kind === "human") return false;
+  return !!(await one(`SELECT 1 AS ok FROM hub_messages m WHERE m.id=$1 AND ${FOR_DAVID}`, [m.id]));
+}
+
+async function seenId() {
+  const r = await one(`SELECT value FROM hub_state WHERE key='david_seen'`);
+  return Number(r?.value || 0);
+}
+
+/** Called when David has the hub open: everything up to now counts as seen. */
+export async function markSeen() {
+  await q(`INSERT INTO hub_state(key,value) SELECT 'david_seen', COALESCE(max(id),0)::text FROM hub_messages
+           ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value`);
+}
+
+/** What's waiting for David: for the board card and the phone notification. Doesn't mark anything seen. */
+export async function summary() {
+  const seen = await seenId();
+  const [approvals, unread, latest, agents] = await Promise.all([
+    q(`SELECT a.id, a.agent, a.action, a.created_at, t.title AS thread_title FROM hub_approvals a JOIN hub_threads t ON t.id=a.thread_id
+        WHERE a.status='pending' ORDER BY a.id DESC`),
+    // Approval notices are shown as approvals, so "new replies" counts agents' own messages only.
+    one(`SELECT count(*)::int AS n FROM hub_messages m WHERE m.id > $1 AND m.sender_kind='agent' AND ${FOR_DAVID}`, [seen]),
+    q(`SELECT m.id, m.thread_id, m.sender, m.sender_kind, left(m.body, 240) AS body, m.created_at, t.title AS thread_title
+         FROM hub_messages m JOIN hub_threads t ON t.id=m.thread_id WHERE m.id > $1 AND m.sender_kind='agent' AND ${FOR_DAVID} ORDER BY m.id DESC LIMIT 3`, [seen]),
+    one(`SELECT count(*) FILTER (WHERE NOT revoked)::int AS total,
+                count(*) FILTER (WHERE NOT revoked AND last_seen > now() - interval '1 day')::int AS active_today FROM hub_agents`),
+  ]);
+  return { approvals_waiting: approvals.length, approvals: approvals.slice(0, 3), unread: unread.n, latest, agents };
 }
 
 export async function startThread({ title, sender, kind, body }) {

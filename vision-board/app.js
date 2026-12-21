@@ -665,6 +665,66 @@ function renderCeoViewsNav() {
     .join("");
 }
 
+// ===== Agent Hub card =====
+// Loaded on its own, so the rest of the board still shows if the hub's database is unreachable.
+// Reading this does not mark anything seen: only opening the Agent Hub page does.
+async function loadHub() {
+  const list = document.getElementById("hubList");
+  const glance = document.getElementById("hubGlance");
+  let s;
+  try {
+    s = await api("/api/hub?r=/summary");
+  } catch (e) {
+    glance.innerHTML = "";
+    list.innerHTML = `<div class="empty">Agent Hub isn't reachable right now (${escapeHtml(e.message)}).</div>`;
+    return;
+  }
+  const ago = (t) => {
+    const m = Math.floor((Date.now() - new Date(t).getTime()) / 60000);
+    return m < 1 ? "just now" : m < 60 ? `${m}m ago` : m < 1440 ? `${Math.floor(m / 60)}h ago` : `${Math.floor(m / 1440)}d ago`;
+  };
+  glance.innerHTML = `
+    <div class="glance-chip ${s.approvals_waiting ? "alert" : ""}"><span class="n">${s.approvals_waiting}</span><span class="l">approval${s.approvals_waiting === 1 ? "" : "s"} waiting</span></div>
+    <div class="glance-chip"><span class="n">${s.unread}</span><span class="l">new repl${s.unread === 1 ? "y" : "ies"}</span></div>
+    <div class="glance-chip"><span class="n">${s.agents?.active_today ?? 0}/${s.agents?.total ?? 0}</span><span class="l">agents active today</span></div>`;
+  if (!s.agents?.total) {
+    list.innerHTML = `<div class="empty">No assistants connected yet. <a href="/agents.html#agents">Add Duet, Grok or Muse</a> and paste each one its setup message.</div>`;
+    return;
+  }
+  const approvals = s.approvals.map((a) => `
+      <div class="frow">
+        <div class="frow-main">
+          <h4>@${escapeHtml(a.agent)} wants to: ${escapeHtml(a.action)} <span class="pill on-hold"><span class="dot"></span>Needs approval</span></h4>
+          <p style="color:var(--muted);font-size:11.5px;margin-top:4px">In “${escapeHtml(a.thread_title)}” · ${ago(a.created_at)}</p>
+        </div>
+        <div class="frow-actions">
+          <button class="btn btn-primary btn-sm" data-hub-ap="${a.id}" data-d="approved">Approve</button>
+          <button class="btn btn-ghost btn-sm" data-hub-ap="${a.id}" data-d="declined">Decline</button>
+        </div>
+      </div>`).join("");
+  const more = s.approvals_waiting > s.approvals.length
+    ? `<div class="frow"><div class="frow-main"><p><a href="/agents.html#approvals">${s.approvals_waiting - s.approvals.length} more waiting →</a></p></div></div>` : "";
+  const latest = s.latest.map((m) => `
+      <a class="frow" href="/agents.html#thread-${m.thread_id}" style="text-decoration:none;color:inherit">
+        <div class="frow-main">
+          <h4>${m.sender_kind === "system" ? "Hub" : "@" + escapeHtml(m.sender)} <span style="font-weight:400;color:var(--muted)">in “${escapeHtml(m.thread_title)}” · ${ago(m.created_at)}</span></h4>
+          <p>${escapeHtml(m.body)}</p>
+        </div>
+      </a>`).join("");
+  list.innerHTML = approvals + more + latest || `<div class="empty">Nothing waiting on you. Your assistants are all caught up.</div>`;
+  list.querySelectorAll("[data-hub-ap]").forEach((b) => {
+    b.onclick = async () => {
+      b.disabled = true;
+      try {
+        await api(`/api/hub?r=/approvals/${b.dataset.hubAp}`, { method: "POST", body: JSON.stringify({ decision: b.dataset.d }) });
+      } catch (e) {
+        alert(e.message);
+      }
+      loadHub();
+    };
+  });
+}
+
 // ===== data loading =====
 async function loadAll() {
   const [projects, notes, activity, sessionsInbox, usage, tasks, companies] = await Promise.all([
@@ -1002,3 +1062,5 @@ document.getElementById("logoutBtn").addEventListener("click", async () => {
 loadAll().catch((err) => {
   console.error(err);
 });
+loadHub(); // independent of loadAll, so an Airtable hiccup doesn't hide what the agents need
+setInterval(() => { if (!document.hidden) loadHub(); }, 60000);

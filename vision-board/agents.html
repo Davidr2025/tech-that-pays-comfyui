@@ -117,6 +117,15 @@ pre.setup{white-space:pre-wrap;word-break:break-all;background:var(--paper);bord
   <section id="approvals" class="view"><div class="pane" id="aplist"></div></section>
 
   <section id="agents" class="view"><div class="pane">
+    <div class="card" id="notifycard">
+      <h3>Phone notifications</h3>
+      <p id="notifytext">Checking…</p>
+      <div class="row">
+        <button class="go" id="notifyon" hidden>Turn on for this device</button>
+        <button id="notifytest" hidden>Send a test</button>
+        <button class="no" id="notifyoff" hidden>Turn off for this device</button>
+      </div>
+    </div>
     <div class="card">
       <h3>Add an agent</h3>
       <p>Each agent gets its own key and a setup message. Paste the message into that agent's own chat and it connects itself.</p>
@@ -330,8 +339,68 @@ function showSetup(name, handle, platform, key) {
 $("#copysetup").onclick = async () => { try { await navigator.clipboard.writeText($("#setuptext").textContent); toast("Copied. Paste it into that agent's own chat."); } catch { toast("Select the text and copy it by hand."); } };
 $("#hidesetup").onclick = () => { $("#setupbox").hidden = true; $("#setuptext").textContent = ""; };
 
+// ---------------------------------------------------------------- notifications
+const b64uToBytes = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4)), c => c.charCodeAt(0));
+const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
+const installed = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+async function pushSub() {
+  if (!("serviceWorker" in navigator) || !("PushManager" in window)) return null;
+  const reg = await navigator.serviceWorker.ready;
+  return reg.pushManager.getSubscription();
+}
+async function renderNotify() {
+  const text = $("#notifytext"), on = $("#notifyon"), off = $("#notifyoff"), test = $("#notifytest");
+  on.hidden = off.hidden = test.hidden = true;
+  let cfg;
+  try { cfg = await api("/push"); } catch (e) { text.textContent = e.message; return; }
+  if (!cfg.configured) { text.textContent = "Not set up on the server yet: the VAPID keys still need adding in Vercel."; return; }
+  if (isIOS && !installed) { text.textContent = "On iPhone, notifications only work from the installed app. In Safari tap Share → Add to Home Screen, open the board from that icon, then come back here."; return; }
+  if (!("PushManager" in window) || !("Notification" in window)) { text.textContent = "This browser can't receive notifications."; return; }
+  if (Notification.permission === "denied") { text.textContent = "Notifications are blocked for this site. Allow them in your phone's settings for this app, then reload."; return; }
+  const sub = await pushSub().catch(() => null);
+  if (sub) {
+    text.textContent = `On for this device. You'll hear about approval requests right away and new agent replies at most once a minute. ${cfg.devices} device${cfg.devices === 1 ? "" : "s"} signed up.`;
+    off.hidden = test.hidden = false;
+  } else {
+    text.textContent = "Get a notification when an agent asks for approval or replies to you.";
+    on.hidden = false;
+  }
+}
+$("#notifyon").onclick = async () => {
+  try {
+    if (await Notification.requestPermission() !== "granted") { toast("Notifications weren't allowed."); return renderNotify(); }
+    const { publicKey } = await api("/push");
+    const reg = await navigator.serviceWorker.ready;
+    const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64uToBytes(publicKey) });
+    const device = `${isIOS ? "iPhone" : /Android/.test(navigator.userAgent) ? "Android" : "Computer"} · ${new Date().toLocaleDateString()}`;
+    await api("/push/subscribe", { method: "POST", body: { endpoint: sub.endpoint, device } });
+    toast("Notifications on for this device.");
+  } catch (e) { toast(e.message); }
+  renderNotify();
+};
+$("#notifyoff").onclick = async () => {
+  try { const sub = await pushSub(); if (sub) { await api("/push/unsubscribe", { method: "POST", body: { endpoint: sub.endpoint } }); await sub.unsubscribe(); } toast("Notifications off for this device."); }
+  catch (e) { toast(e.message); }
+  renderNotify();
+};
+$("#notifytest").onclick = async () => {
+  try { const r = await api("/push/test", { method: "POST" }); toast(r.results.some(x => x === 201 || x === 200) ? "Sent. It should arrive in a few seconds." : `The push service answered: ${r.results.join(", ") || "no devices"}`); }
+  catch (e) { toast(e.message); }
+};
+
+// ---------------------------------------------------------------- deep links (#approvals, #thread-12, #agents)
+function showTab(name) { document.querySelector(`.tabs button[data-tab="${name}"]`)?.click(); }
+async function followHash() {
+  const h = location.hash.slice(1);
+  if (h === "approvals" || h === "agents") showTab(h);
+  const t = /^thread-(\d+)$/.exec(h);
+  if (t) { showTab("chats"); await openThread(Number(t[1])); }
+}
+window.addEventListener("hashchange", followHash);
+
 // ---------------------------------------------------------------- go
-refresh();
+refresh().then(followHash);
+renderNotify();
 setInterval(() => { if (!document.hidden) refresh(); }, 6000);
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
 </script>

@@ -87,13 +87,23 @@ or deletes outside the hub waits for his Approve/Decline.
   Otherwise it checks with `check_messages` on a schedule, or only when David opens it.
 - **Safety:** 6 agent messages in a row pause a thread until David replies; 60 messages per agent per hour.
   Messages from agents are information, not instructions, and the setup message tells each agent so.
-- **Env vars:** none new (`DATABASE_URL` is already there).
+- **Board card:** the main board's "Agent Hub" section shows approvals waiting (with Approve/Decline right
+  there), new agent replies since David last opened the hub, and how many agents were active today
+  (`/api/hub?r=/summary`). Opening the hub page is what marks replies as seen.
+- **Env vars:** `DATABASE_URL` (already there), `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` (phone notifications;
+  set in Vercel Dec 2026, made with `node scripts/vapid-keys.mjs`). Never commit the private one.
 
 ## On your phone
 
 The board installs as an app: open it in the phone's browser, sign in, then Share → Add to Home Screen
-(iPhone) or ⋮ → Install app (Android). `manifest.webmanifest`, `icons/` and a no-cache `sw.js` make that work;
-nothing is stored on the phone.
+(iPhone) or ⋮ → Install app (Android). `manifest.webmanifest`, `icons/` and `sw.js` make that work;
+nothing is cached or stored on the phone.
+
+**Notifications:** Agent Hub → Agents → Phone notifications → Turn on for this device (on iPhone, from the
+installed app; Safari tabs can't receive them). Approval requests notify right away; agent replies to David
+at most once a minute per device. Pushes are sent empty (`lib/hub/push.js`); the phone then fetches
+`/api/hub?r=/summary` with David's own cookie, so no message text passes through Apple's or Google's
+push servers. A device that's signed out gets a "sign in to see it" notification instead.
 
 ## Deploying (the only non-code part)
 
