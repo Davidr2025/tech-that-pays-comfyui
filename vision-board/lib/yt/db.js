@@ -61,6 +61,17 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS yt_ysm_runs(id SERIAL PRIMARY KEY, workspace_id INT NOT NULL, topic TEXT, source_rec TEXT,
      status TEXT NOT NULL DEFAULT 'queued', stages JSONB NOT NULL DEFAULT '[]'::jsonb, record_id TEXT, title TEXT, error TEXT,
      requested_at TIMESTAMPTZ DEFAULT now(), claimed_at TIMESTAMPTZ, finished_at TIMESTAMPTZ, updated_at TIMESTAMPTZ DEFAULT now())`,
+  // Render tab (lib/yt/render.js): renders queued from the dashboard, run one at a time by the VPS helper
+  `CREATE TABLE IF NOT EXISTS yt_render_jobs(id SERIAL PRIMARY KEY, workspace_id INT NOT NULL, table_id TEXT NOT NULL, record_id TEXT NOT NULL,
+     title TEXT, outfit_id TEXT, outfit_name TEXT, status TEXT NOT NULL DEFAULT 'queued', stages JSONB NOT NULL DEFAULT '[]'::jsonb,
+     clips_total INT, clips_done INT, cost NUMERIC, drive_url TEXT, error TEXT, requested_at TIMESTAMPTZ DEFAULT now(),
+     started_at TIMESTAMPTZ, finished_at TIMESTAMPTZ, updated_at TIMESTAMPTZ DEFAULT now())`,
+  // what the Airtable record looked like before "Approve & render", put back if the render is cancelled
+  `ALTER TABLE yt_render_jobs ADD COLUMN IF NOT EXISTS prev_stage TEXT, ADD COLUMN IF NOT EXISTS prev_approved BOOLEAN`,
+  // AI outfit maker: previews made by the VPS helper with kie.ai, kept ones go to Airtable "Avatar Outfits"
+  `CREATE TABLE IF NOT EXISTS yt_outfit_jobs(id SERIAL PRIMARY KEY, workspace_id INT NOT NULL, channel TEXT, format TEXT,
+     base_outfit_id TEXT, base_image_url TEXT, prompt TEXT, model TEXT, status TEXT NOT NULL DEFAULT 'queued', result_url TEXT,
+     error TEXT, credits NUMERIC, airtable_id TEXT, created_at TIMESTAMPTZ DEFAULT now(), updated_at TIMESTAMPTZ DEFAULT now())`,
 ];
 
 export async function q(text, params = []) {
