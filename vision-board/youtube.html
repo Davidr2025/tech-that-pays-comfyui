@@ -931,7 +931,7 @@ function boardHtml() {
   const chips = [['all', 'All'], ['YSM / VidIQ', 'YSM / VidIQ'], ['Outlier feed', 'Outlier feed'], ['My idea', 'My ideas']]
     .map(([k, l]) => `<button class="chipbtn ${st.boardSrc === k ? 'on' : ''}" onclick="st.boardSrc='${k}';render()">${l} <b>${counts[k] || 0}</b></button>`).join('');
   return `<div class="ihead">${ic('board')}<span>Every idea for ${esc(d.channel)}, whatever its source. <b>Script it</b> moves it to Scripting in Airtable.</span>
-      <span style="flex:1"></span>${d.pc_online ? `<span class="pill good">PC ready</span>` : `<span class="pill bad" title="Start “Content Machine helper” on your PC">PC offline</span>`}
+      <span style="flex:1"></span>${d.pc_online ? `<span class="pill good" title="The helper on your PC is open">PC helper open</span>` : `<span class="pill neutral" title="Normal. YSM jobs start when you double-click “Run YSM jobs” on your PC desktop">PC helper closed</span>`}
       <button class="btn" onclick="ysmModal()">${ic('bulb')}Run YSM</button><button class="btn primary" onclick="newIdeaModal()">${ic('plus')}New idea</button></div>
     ${ysmPanel(d)}
     <div class="ihead" style="padding-top:10px">${chips}<span style="flex:1"></span>
@@ -957,12 +957,22 @@ function boardCard(i) {
 // ---- YSM runs (lib/yt/ysm.js): queued here, run by the helper on David's PC, stages shown live
 const ysmOpen = r => r.status === 'queued' || r.status === 'working';
 const runFor = rec => (st.board?.ysm || []).find(r => r.source_rec === rec && ysmOpen(r));
-const ysmLast = r => r.status === 'queued' ? (st.board?.pc_online ? 'Waiting for your PC (within a minute)…' : 'Waiting for your PC: start “Content Machine helper”')
+const ysmLast = r => r.status === 'queued' ? (st.board?.pc_online ? 'Waiting for your PC (within a minute)…' : 'Waiting for your PC: double-click “Run YSM jobs” on your desktop')
   : (r.stages.at(-1)?.text || 'Starting…');
+// The PC step, said the same way everywhere: the helper isn't left running, so David starts it per batch.
+const PC_STEP = 'On your PC, double-click “Run YSM jobs” on the desktop. It runs every waiting job, then closes itself.';
+function ysmSteps(verb) {
+  return `<div class="fld"><label>How it runs</label><ol style="margin:0;padding-left:20px;font-size:13px;line-height:1.6">
+    <li>Press <b>${verb}</b> below. The job waits on this board.</li>
+    <li>${st.board?.pc_online ? 'Your PC helper is open right now, so it starts within a minute. Nothing else to do.' : PC_STEP}</li>
+    <li>Watch each step appear here. When it says <b>Saved to Scripting</b>, the script is in Airtable.</li></ol></div>`;
+}
 function ysmPanel(d) {
   const runs = (d.ysm || []).filter(r => ysmOpen(r) || (Date.now() - new Date(r.finished_at)) < 864e5);
   if (!runs.length) return '';
-  return `<div class="ideas" style="padding-bottom:0">${runs.map(r => {
+  const waiting = runs.filter(r => r.status === 'queued').length;
+  const banner = waiting && !d.pc_online ? `<div class="warn" style="font-weight:600;background:color-mix(in srgb,#e67700 12%,transparent);border:1px solid color-mix(in srgb,#e67700 40%,transparent);border-radius:var(--r);padding:10px 14px">${waiting} YSM job${waiting > 1 ? 's' : ''} waiting. ${PC_STEP}</div>` : '';
+  return `<div class="ideas" style="padding-bottom:0">${banner}${runs.map(r => {
     const src = r.source_rec && d.items.find(i => i.id === r.source_rec);
     const head = r.title || src?.title || (r.topic ? (r.topic.length > 90 ? r.topic.slice(0, 90) + '…' : r.topic) : 'YSM picks the topic');
     const status = r.status === 'done' ? `<span class="pill good">Saved to Scripting</span>`
@@ -979,12 +989,12 @@ function ysmModal() {
   const m = document.getElementById('modal');
   m.innerHTML = `<h3>Run YSM</h3>${ysmCost}
     <div class="fld"><label>Topic (optional)</label><input id="yTopic" placeholder="Leave empty and YSM finds the best opportunity"></div>
-    ${st.board?.pc_online ? '' : '<div class="warn" style="margin-bottom:12px">Your PC helper is offline. The run waits until you start “Content Machine helper” on your PC.</div>'}
+    ${ysmSteps('Run YSM')}
     <div class="ft"><span class="sp"></span><button class="btn" onclick="closeAll()">Cancel</button><button class="btn primary" id="yGo">${ic('bulb')}Run YSM</button></div>`;
   m.classList.add('on'); document.getElementById('scrim').classList.add('on');
   document.getElementById('yGo').onclick = async () => {
     try { await api(`/workspaces/${st.wsId}/ysm`, { method: 'POST', body: { topic: document.getElementById('yTopic').value } });
-      closeAll(); toast('Queued for your PC. Watch the progress here.', 4000); await refreshBoard();
+      closeAll(); toast(st.board?.pc_online ? 'Queued. Your PC starts it within a minute.' : 'Queued. Now double-click “Run YSM jobs” on your PC desktop.', 7000); await refreshBoard();
     } catch (e) { toast(e.message); }
   };
 }
@@ -993,12 +1003,12 @@ function scriptIt(rec) {
   const topic = (i.title + (i.angle ? ' - ' + i.angle : '') + (i.notes ? '. Notes: ' + i.notes : '')).slice(0, 1400);
   m.innerHTML = `<h3>Script it with YSM</h3><div class="note" style="margin:-8px 0 4px">${esc(i.title)}</div>${ysmCost}
     <div class="note" style="margin-bottom:12px">YSM fills in this same Airtable record (no duplicate) and moves it to Scripting.</div>
-    ${st.board?.pc_online ? '' : '<div class="warn" style="margin-bottom:12px">Your PC helper is offline. The run waits until you start “Content Machine helper” on your PC.</div>'}
+    ${ysmSteps('Script it')}
     <div class="ft"><span class="sp"></span><button class="btn" onclick="closeAll()">Cancel</button><button class="btn primary" id="sGo">${ic('file')}Script it</button></div>`;
   m.classList.add('on'); document.getElementById('scrim').classList.add('on');
   document.getElementById('sGo').onclick = async () => {
     try { const r = await api(`/workspaces/${st.wsId}/ysm`, { method: 'POST', body: { topic, source_rec: rec } });
-      closeAll(); toast(r.existing ? 'YSM is already on this one' : 'Queued for your PC. Progress shows on the card.', 4000); await refreshBoard();
+      closeAll(); toast(r.existing ? 'YSM is already on this one' : st.board?.pc_online ? 'Queued. Your PC starts it within a minute.' : 'Queued. Now double-click “Run YSM jobs” on your PC desktop.', 7000); await refreshBoard();
     } catch (e) { toast(e.message); }
   };
 }
