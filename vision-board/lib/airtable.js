@@ -48,7 +48,7 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 // auto-refresh is very unlikely to hit that on its own, but two people
 // clicking at once could -- so instead of that click just failing, wait and
 // retry a few times before giving up for real.
-async function airtableFetch(url, options = {}, attempt = 0) {
+export async function airtableFetch(url, options = {}, attempt = 0) {
   const pat = process.env.AIRTABLE_PAT;
   if (!pat) throw new Error("AIRTABLE_PAT is not set");
   const res = await fetch(url, {
