@@ -341,8 +341,25 @@ async function api(path, opts = {}) {
   if (r.status === 401) { location.href = '/login.html'; throw new Error('Signed out'); }
   const j = await r.json().catch(() => ({ error: 'Bad response' }));
   if (!r.ok) throw new Error(j.error || r.statusText);
+  if (helperAwake() && j) {   // the helper answered a wake-up: count it as running even before its first check-in
+    if ('pc_online' in j) j.pc_online = true;
+    if (j.status && 'pc_online' in j.status) j.status.pc_online = true;
+  }
   return j;
 }
+
+// ---- Wake-up (v1, 2026-12-22): the helper on the VPS sleeps until this page wakes it, then works fast for 30 min.
+// The page wakes it on open, when the tab comes back into view, and every 10 min while it is visible.
+const helperAwake = () => (st.awakeUntil || 0) > Date.now();
+async function wakeHelper() {
+  try {
+    const r = await api('/helper/wake', { method: 'POST' });
+    st.awakeUntil = r.awake ? Date.now() + 25 * 60e3 : 0;
+    if (!r.awake && !st.wakeWarned) { st.wakeWarned = true; toast("Couldn't wake the helper on your server. Tell Claude: the Content Machine helper is offline.", 8000); }
+  } catch { st.awakeUntil = 0; }
+}
+setInterval(() => { if (!document.hidden) wakeHelper(); }, 10 * 60e3);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !helperAwake()) wakeHelper().then(() => loadTab()); });
 
 // Refresh runs from the browser in small batches so each server call stays short; progress shows in the header.
 async function refreshIds(ids, label = 'Refreshing') {
@@ -1402,7 +1419,7 @@ function closeAll() { ['drawer', 'modal', 'scrim'].forEach(i => document.getElem
 
 // ------------------------------------------------------------------ boot
 if (TAB_DEFAULTS[st.tab]) Object.assign(st.f, TAB_DEFAULTS[st.tab]);
-loadState().then(loadTab).catch(e => { document.getElementById('main').innerHTML = `<div class="empty"><h3>Can't reach the server</h3><div>${esc(e.message)}</div></div>`; });
+Promise.all([loadState(), wakeHelper()]).then(loadTab).catch(e => { document.getElementById('main').innerHTML = `<div class="empty"><h3>Can't reach the server</h3><div>${esc(e.message)}</div></div>`; });
 setInterval(() => { if (!st.job.running) loadState(); }, 60000);
 </script>
 </body>
