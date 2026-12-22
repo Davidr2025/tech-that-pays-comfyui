@@ -105,12 +105,29 @@ input[type=range]{width:100%;accent-color:var(--acc);height:20px;margin:0}
 .st.up b{color:var(--ok)} .st.down b{color:var(--bad)}
 .acts{display:flex;gap:4px;margin-top:auto;padding-top:4px;border-top:1px dashed var(--line)}
 .acts .btn{padding:5px 8px;font-size:12.5px;color:var(--mut)} .acts .btn:hover{color:var(--fg)}
-.acts .btn.on{color:#e67700}
+.acts .btn.on{color:#e67700} .acts .btn.primary{color:#fff}
 .acts .sp{flex:1}
 
 .empty{padding:70px 28px;text-align:center;color:var(--mut)}
 .empty h3{color:var(--fg);margin:0 0 6px;font-size:17px}
 .empty .btn{margin-top:14px}
+
+/* today's ideas tab (daily idea feed) */
+.ideas{padding:6px 28px 40px;display:flex;flex-direction:column;gap:14px}
+.ihead{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:14px 28px 0;color:var(--mut);font-size:13px}
+.ihead select{width:auto}
+.idea{display:grid;grid-template-columns:260px 1fr;gap:18px;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:14px;box-shadow:var(--shadow)}
+.idea.skipped{opacity:.55}
+.idea .thumb{border-radius:8px}
+.idea h4{margin:0 0 4px;font-size:15.5px;line-height:1.3}
+.idea .fit{display:inline-flex;align-items:center;justify-content:center;min-width:44px;height:26px;border-radius:13px;font-weight:800;font-size:13px;background:var(--acc-soft);color:var(--acc);margin-right:6px}
+.idea .sec{margin-top:10px} .idea .sec b.l{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--faint);margin-bottom:3px}
+.idea ol,.idea ul{margin:2px 0 0;padding-left:18px} .idea li{margin:2px 0}
+.idea .reframe{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:10px}
+.idea .titles li{font-weight:600}
+.idea details summary{cursor:pointer;color:var(--mut);font-size:12.5px;margin-top:8px}
+.idea .warn,.ihead .warn{color:var(--bad);font-size:12.5px}
+@media (max-width:820px){.idea{grid-template-columns:1fr}}
 
 /* channels tab */
 .cols{display:grid;grid-template-columns:1fr 1fr;gap:18px;padding:18px 28px}
@@ -264,6 +281,7 @@ const I = {
   user:'<circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/>',
   cmp:'<path d="M8 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3M16 3h3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-3M12 2v20"/>',
   link:'<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>',
+  bulb:'<path d="M9 18h6M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.3h6c0-1 .4-1.8 1-2.3A7 7 0 0 0 12 2z"/>',
   clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', check:'<path d="M20 6L9 17l-5-5"/>',
 };
 const ic = (n, cls='i') => `<svg class="${cls}" viewBox="0 0 24 24">${I[n]}</svg>`;
@@ -327,10 +345,10 @@ const SORTS = [['explode_score','Explode score'],['multiplier','Outlier ×'],['a
   ['views','Views'],['views_per_sub','Views per sub'],['momentum','Momentum'],['recent_vph','Views/hour now'],['newest','Newest'],['engagement','Engagement']];
 
 const st = {
-  workspaces: [], wsId: +localStorage.wsId || null, tab: localStorage.tab || 'explode',
+  workspaces: [], wsId: +localStorage.wsId || null, tab: localStorage.tab || 'ideas',
   videos: [], transcripts: new Set(), topics: [], channels: [], job: {}, quota: {},
   f: Object.assign({ q: '', format: 'long', minMult: 1, maxAge: 14, maxSubs: Infinity, minViews: 1000, sort: 'explode_score', showHidden: false }, {}),
-  chQ: '', loading: false, my: null, prod: [], schedule: {}, queued: 0,
+  chQ: '', loading: false, ideas: null, ideaDay: null, feedRunning: false, my: null, prod: [], schedule: {}, queued: 0,
 };
 const ws = () => st.workspaces.find(w => w.id === st.wsId);
 
@@ -348,6 +366,7 @@ async function loadTab() {
     if (st.tab === 'channels') st.channels = (await api(`/workspaces/${w.id}/channels`)).channels;
     else if (st.tab === 'trends') st.topics = (await api(`/workspaces/${w.id}/topics?days=30`)).topics;
     else if (st.tab === 'myvideos') { st.my = await api(`/workspaces/${w.id}/myvideos`); if (st.my.refresh) setTimeout(() => refreshIds(st.my.refresh, 'Pulling your videos'), 50); }
+    else if (st.tab === 'ideas') st.ideas = await api(`/workspaces/${w.id}/ideas${st.ideaDay ? '?day=' + st.ideaDay : ''}`);
     else if (st.tab === 'production') st.prod = (await api(`/production?workspace=${w.id}`)).items;
     else { const r = await api(`/workspaces/${w.id}/videos?days=90`); st.videos = r.videos; st.transcripts = new Set(r.has_transcript); }
   } catch (e) { toast(e.message); }
@@ -426,6 +445,7 @@ function render() {
         <button class="btn primary" id="scanBtn" onclick="scanNow()" title="Pull live numbers for every channel in this workspace (about 2 API units per channel)">${ic('refresh')}Refresh</button></div>
     </div>
     <div class="tabs">
+      ${tabBtn('ideas', 'bulb', "Today's ideas", st.ideas && st.ideas.day === st.ideas.today ? st.ideas.items.filter(i => i.status === 'ready').length || undefined : undefined)}
       ${tabBtn('explode', 'fire', 'About to explode', c.explode)}
       ${tabBtn('outliers', 'trend', 'Proven outliers', c.outliers)}
       ${tabBtn('trends', 'hash', 'Trending topics')}
@@ -438,7 +458,7 @@ function render() {
     <div id="content">${st.loading ? `<div class="empty"><div class="spin" style="margin:auto"></div></div>` : contentHtml()}</div>`;
   renderJob(); bindFilters();
 }
-const tabBtn = (id, icon, label, ct) => `<button class="tab ${st.tab === id ? 'active' : ''}" onclick="setTab('${id}')">${ic(icon)}${label}${ct !== undefined && ct !== '' ? `<span class="ct">${ct}</span>` : ''}</button>`;
+const tabBtn = (id, icon, label, ct) => `<button class="tab ${st.tab === id ? 'active' : ''}" data-tab="${id}" onclick="setTab('${id}')">${ic(icon)}${label}${ct !== undefined && ct !== '' ? `<span class="ct">${ct}</span>` : ''}</button>`;
 
 function filtersHtml() {
   const f = st.f;
@@ -465,6 +485,7 @@ function contentHtml() {
   if (st.tab === 'trends') return trendsHtml();
   if (st.tab === 'myvideos') return myVideosHtml();
   if (st.tab === 'production') return productionHtml();
+  if (st.tab === 'ideas') return ideasHtml();
   if (!w.channel_count) return `<div class="empty"><h3>Follow some channels in this niche first</h3>
     <div>Add competitors by link, or let it find channels by topic.</div><button class="btn primary" onclick="setTab('channels')">${ic('users')}Add channels to follow</button></div>`;
   return cardsHtml(filtered());
@@ -729,10 +750,12 @@ function downloadText(name, text) {
 
 // ------------------------------------------------------------------ events
 function bindFilters() {
+  const dSel = document.getElementById('ideaDay'); if (dSel) dSel.onchange = () => { st.ideaDay = dSel.value; loadTab(); };
+  const fr = document.getElementById('feedRun'); if (fr) fr.onclick = runFeedNow;
   const on = (id, ev, fn) => { const el = document.getElementById(id); if (el) el.addEventListener(ev, fn); };
   const refresh = () => { document.getElementById('content').innerHTML = contentHtml(); const c = counts();
-    document.querySelectorAll('.tab .ct')[0] && (document.querySelectorAll('.tab .ct')[0].textContent = c.explode);
-    document.querySelectorAll('.tab .ct')[1] && (document.querySelectorAll('.tab .ct')[1].textContent = c.outliers); };
+    { const e = document.querySelector('[data-tab=explode] .ct'); if (e) e.textContent = c.explode; }
+    { const o = document.querySelector('[data-tab=outliers] .ct'); if (o) o.textContent = c.outliers; } };
   on('fq', 'input', e => { st.f.q = e.target.value; refresh(); });
   [['mult','minMult'],['age','maxAge'],['subs','maxSubs'],['views','minViews']].forEach(([k, key]) =>
     on('fs-' + k, 'input', e => { st.f[key] = S[k].to(+e.target.value); document.getElementById('lb-' + k).textContent = S[k].show(st.f[key]); refresh(); }));
@@ -757,6 +780,134 @@ document.getElementById('scrim').onclick = closeAll;
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeAll(); });
 
 // ------------------------------------------------------------------ actions
+
+// ------------------------------------------------------------------ today's ideas (daily idea feed)
+// "Get today's ideas" → api/yt-feed.js scans and picks (lib/yt/feed.js); the helper on David's PC breaks them down.
+function ideasHtml() {
+  const d = st.ideas, w = ws();
+  if (!d) return '';
+  const dayOpts = d.days.length ? d.days.map(x => `<option value="${x.day}" ${x.day === d.day ? 'selected' : ''}>${x.day === d.today ? 'Today' : esc(x.day)} (${x.n})</option>`).join('') : `<option>Today</option>`;
+  const s = d.status || {}, rq = s.request;
+  const pc = s.pc_online ? `<span class="pill good" title="The content-machine helper on your PC checked in ${ago(s.pc_seen_at)}">PC ready</span>`
+    : `<span class="pill bad" title="${s.pc_seen_at ? 'Last seen ' + ago(s.pc_seen_at) : 'Never seen'}. Start “Content Machine helper” on your PC.">PC offline</span>`;
+  let prog = '';
+  if (st.feedRunning) prog = '<div class="spin"></div>Scanning channels and picking ideas…';
+  else if (rq && rq.status === 'queued') prog = s.pc_online ? '<div class="spin"></div>Waiting for your PC to start (within a minute)…'
+    : '<span class="warn">Waiting for your PC: it is offline. Start “Content Machine helper” on your PC.</span>';
+  else if (rq && rq.status === 'working') prog = `<div class="spin"></div>Your PC is breaking them down… ${s.pending} left`;
+  else if (rq && rq.status === 'done' && rq.message) prog = `<span title="${esc(rq.message)}">Last breakdown ${ago(rq.finished_at)}</span>`;
+  const head = `<div class="ihead">${ic('bulb')}<span>Outliers from the channels you follow, broken down and reframed for you.</span>
+    <span style="flex:1"></span><select id="ideaDay">${dayOpts}</select>${pc}
+    <button class="btn primary" id="feedRun" ${st.feedRunning ? 'disabled' : ''} title="Refresh the channels, pick up to 10 new ideas and have your PC break them down (a few minutes)">${ic('bulb')}Get today's ideas</button></div>
+    ${prog ? `<div class="ihead" style="padding-top:8px">${prog}</div>` : ''}`;
+  if (!w.channel_count) return head + `<div class="empty"><h3>Follow some channels first</h3><div>The feed picks its ideas from the channels this workspace follows.</div><button class="btn primary" onclick="setTab('channels')">${ic('users')}Add channels to follow</button></div>`;
+  if (!d.items.length) return head + `<div class="empty"><h3>No ideas for ${d.day === d.today ? 'today' : esc(d.day)} yet</h3><div>Press “Get today's ideas” when you are prepping videos. It takes a few minutes.</div></div>`;
+  return head + `<div class="ideas">${d.items.map(ideaCard).join('')}</div>`;
+}
+
+function ideaCard(it) {
+  const v = it.video || {}, b = it.breakdown, url = v.url || `https://www.youtube.com/watch?v=${esc(it.video?.id || '')}`;
+  const thumb = `<a class="thumb" href="${esc(url)}" target="_blank" rel="noopener"><img src="${esc(v.thumb || `https://i.ytimg.com/vi/${v.id}/mqdefault.jpg`)}" loading="lazy" alt="">
+      <span class="badge ${tier(v.multiplier || 0)}" title="Views vs channel median">${x1(v.multiplier)}</span>${v.is_short ? '<span class="shorttag">SHORT</span>' : ''}<span class="dur">${dur(v.duration)}</span></a>
+    <div class="stats" style="margin-top:8px"><span class="st"><b>${fmt(v.views)}</b> views</span><span class="st"><b>${v.age_days != null ? age(v.age_days) : '–'}</b> old</span>
+      <span class="st"><b>${fmt(v.subs)}</b> subs</span><span class="st" title="Typical video on this channel"><b>${fmt(v.median_views)}</b> typical</span></div>`;
+  const status = it.status === 'picked' ? `<span class="pill good">In production</span>`
+    : it.status === 'skipped' ? `<span class="pill neutral">Skipped</span>` : '';
+  let body;
+  if (!b) {
+    body = it.status === 'failed'
+      ? `<div class="warn">Breakdown failed: ${esc(it.error || 'unknown error')}</div>`
+      : `<div class="note">${it.status === 'working' ? 'Your PC is breaking this one down…' : 'Waiting for your PC to break this one down.'}</div>`;
+    if (it.status === 'failed') body += `<div class="acts" style="border:0"><button class="btn" onclick="ideaAct(${it.id}, 'retry')">${ic('refresh')}Try again</button></div>`;
+  } else {
+    body = `
+      <div class="sec"><b class="l">Hook · ${esc(b.hook.type)}</b>“${esc(b.hook.opening)}” <span style="color:var(--mut)">— ${esc(b.hook.why_it_hooks)}</span></div>
+      <div class="sec"><b class="l">Why it worked</b><ul>${b.why_it_worked.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>
+      <div class="reframe"><b class="l" style="font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--acc)">Your version · ${esc(b.reframe.format)}</b>
+        <div style="margin:4px 0 6px">${esc(b.reframe.angle)}</div>
+        <ol class="titles">${b.reframe.titles.map(t => `<li>${esc(t)}</li>`).join('')}</ol>
+        <div class="sec"><b class="l">Hook</b>${esc(b.reframe.hook)}</div>
+        <div class="sec"><b class="l">Thumbnail</b>${esc(b.reframe.thumbnail_concept)}</div></div>
+      <details><summary>Structure, packaging and claims to check</summary>
+        <div class="sec"><b class="l">Structure</b><ol>${b.structure.map(s => `<li><b>${esc(s.beat)}</b>: ${esc(s.what_happens)}</li>`).join('')}</ol></div>
+        <div class="sec"><b class="l">Title pattern</b>${esc(b.packaging.title_pattern)}</div>
+        <div class="sec"><b class="l">Thumbnail (original, guessed)</b>${esc(b.packaging.thumbnail_guess)}</div>
+        ${b.claims_to_check.length ? `<div class="sec"><b class="l">Check before repeating</b><ul>${b.claims_to_check.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
+        <div class="note" style="margin-top:6px">Fit: ${esc(b.fit.reason)}${it.basis === 'title_and_stats' ? ' · Broken down from the title and numbers only (no transcript).' : ''}</div>
+      </details>
+      <div class="acts" style="margin-top:10px">
+        ${it.status === 'picked' ? `<button class="btn" onclick="setTab('production')">${ic('clap')}Open production</button>`
+          : `<button class="btn primary" onclick="ideaProduceModal(${it.id})">${ic('clap')}Produce</button>`}
+        <a class="btn" href="${esc(url)}" target="_blank" rel="noopener">${ic('ext')}Watch original</a>
+        <span class="sp"></span>
+        ${it.status === 'skipped' ? `<button class="btn" onclick="ideaAct(${it.id}, 'unskip')">Undo skip</button>`
+          : it.status !== 'picked' ? `<button class="btn" onclick="ideaAct(${it.id}, 'skip')" title="Not for me">${ic('eyeoff')}Skip</button>` : ''}
+      </div>`;
+  }
+  return `<article class="idea ${it.status}"><div>${thumb}</div><div style="min-width:0">
+    <h4>${b ? `<span class="fit" title="Fit for your channel">${it.fit}/10</span>` : ''}${esc(v.title || '')} ${status}</h4>
+    <div class="chan">${v.channel_thumb ? `<img src="${esc(v.channel_thumb)}" alt="" loading="lazy">` : '<i class="ph"></i>'}<span>${esc(v.channel || '')}</span></div>
+    ${body}</div></article>`;
+}
+
+async function ideaAct(id, act) {
+  try {
+    if (act === 'retry') toast('Sent back to your PC', 3000);
+    await api(`/ideas/${id}/${act}`, { method: 'POST' });
+    await loadTab();
+  } catch (e) { toast(e.message); }
+}
+
+function ideaProduceModal(id) {
+  const it = st.ideas.items.find(x => x.id === id), b = it.breakdown, m = document.getElementById('modal');
+  const fmt0 = b.reframe.format === 'short' || (b.reframe.format !== 'long' && it.video?.is_short) ? 'short' : 'long';
+  const notes = `Reframe: ${b.reframe.angle}\nWorking title: ${b.reframe.titles[0] || ''}\nHook: ${b.reframe.hook}\nThumbnail: ${b.reframe.thumbnail_concept}`
+    + (b.claims_to_check.length ? `\nCheck before using: ${b.claims_to_check.join('; ')}` : '');
+  m.innerHTML = `<h3>Send to production</h3><div class="note" style="margin:-8px 0 12px">${esc(it.video?.title || '')}</div>
+    <div class="fld"><label>Make it as a</label><div class="seg" id="pFmt"><button data-f="long">Long video</button><button data-f="short">Short</button></div></div>
+    <div class="fld"><label>Title</label><select id="pTitle">${b.reframe.titles.map((t, i) => `<option value="${i}">${esc(t)}</option>`).join('')}</select></div>
+    <div class="fld"><label>Notes for the rewrite</label><textarea id="pNotes" rows="7">${esc(notes)}</textarea></div>
+    <div class="ft"><span class="sp"></span><button class="btn" onclick="closeAll()">Cancel</button><button class="btn primary" id="pGo">${ic('clap')}Add to queue</button></div>`;
+  m.classList.add('on'); document.getElementById('scrim').classList.add('on');
+  let f = fmt0;
+  const setF = x => { f = x; m.querySelectorAll('[data-f]').forEach(btn => btn.classList.toggle('on', btn.dataset.f === x)); };
+  setF(fmt0);
+  m.querySelectorAll('[data-f]').forEach(btn => btn.onclick = () => setF(btn.dataset.f));
+  document.getElementById('pTitle').onchange = e => {
+    const ta = document.getElementById('pNotes');
+    ta.value = ta.value.replace(/^Working title: .*$/m, 'Working title: ' + b.reframe.titles[+e.target.value]);
+  };
+  document.getElementById('pGo').onclick = async () => {
+    try { const r = await api(`/ideas/${id}/produce`, { method: 'POST', body: { format: f, notes: document.getElementById('pNotes').value } });
+      closeAll(); toast(r.existing ? 'Already in the production queue' : 'Queued. Tell Claude: “grab my scripts from the content machine”', 5000); loadState(); loadTab();
+    } catch (e) { toast(e.message); }
+  };
+}
+
+async function runFeedNow() {
+  if (st.feedRunning) return;
+  st.feedRunning = true; render();
+  try {
+    const r = await fetch(`/api/yt-feed?workspace=${st.wsId}`, { method: 'POST' });
+    if (r.status === 401) { location.href = '/login.html'; return; }
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || r.statusText);
+    toast(j.picked ? `Picked ${j.picked} new idea(s). Your PC is breaking them down.`
+      : j.pending ? 'No new picks; your PC will finish the ones waiting.'
+      : j.today_total >= 10 ? "You already have today's 10 ideas."
+      : 'No new outliers right now. Try again later or follow more channels.', 6000);
+  } catch (e) { toast('Failed: ' + e.message, 7000); }
+  st.feedRunning = false; st.ideaDay = null; await loadState(); await loadTab();
+}
+
+// While the PC is working, refresh the ideas tab every 10 s so breakdowns appear as they land.
+setInterval(async () => {
+  const s = st.ideas && st.ideas.status;
+  if (st.tab !== 'ideas' || st.feedRunning || document.hidden || !s || !(s.pending || (s.request && ['queued', 'working'].includes(s.request.status)))) return;
+  if (document.getElementById('modal').classList.contains('on')) return;
+  try { st.ideas = await api(`/workspaces/${st.wsId}/ideas${st.ideaDay ? '?day=' + st.ideaDay : ''}`); const c = document.getElementById('content'); if (c) c.innerHTML = contentHtml(); bindFilters(); } catch (e) {}
+}, 10000);
+
 async function scanNow() {
   try { const r = await api(`/workspaces/${st.wsId}/refresh-plan`); await refreshIds(r.channel_ids); } catch (e) { toast(e.message); }
 }

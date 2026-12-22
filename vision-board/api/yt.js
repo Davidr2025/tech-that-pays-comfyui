@@ -6,12 +6,15 @@ import { q, one, bulkInsert } from "../lib/yt/db.js";
 import {
   QuotaError, quotaToday, resolveChannel, fetchChannels, refreshChannels, searchYouTube, ensureVideo, getTranscript, paragraphs,
 } from "../lib/yt/youtube.js";
+import { feedDay, feedStatus, requestBreakdowns, nextRequest, saveBreakdown, finishRequest } from "../lib/yt/feed.js";
 import { compute, topicTable, videoStats, myVideos, titleDiff, scriptStats, shingleSimilarity, diagnose, growthFraction } from "../lib/yt/engine.js";
 
 const COLORS = ["#e8590c", "#1971c2", "#2f9e44", "#9c36b5", "#c2255c", "#0c8599", "#f08c00", "#5f3dc4", "#364fc7", "#087f5b"];
 const STATUSES = ["queued", "scripted", "in_production", "published"];
 const TOKEN_ROUTES = [/^GET \/production(\/\d+)?$/, /^POST \/production\/\d+\/script$/, /^GET \/transcript-requests$/,
-  /^POST \/transcripts$/, /^POST \/import$/, /^GET \/state$/];
+  /^POST \/transcripts$/, /^POST \/import$/, /^GET \/state$/,
+  // idea feed: the PC helper claims breakdown requests and posts results
+  /^GET \/feed\/next$/, /^POST \/ideas\/\d+\/breakdown$/, /^POST \/feed\/requests\/\d+\/done$/];
 
 class HttpError extends Error { constructor(status, msg) { super(msg); this.status = status; } }
 const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json" } });
@@ -331,6 +334,56 @@ async function importRows(b) {
   return { ok: true, n: (b.rows || []).length };
 }
 
+
+// ------------------------------------------------------------------ daily idea feed (lib/yt/feed.js)
+async function ideas(id, p) {
+  await wsOr404(id);
+  const days = (await q(`SELECT day::text AS day, COUNT(*)::int AS n FROM yt_ideas WHERE workspace_id=$1 GROUP BY day ORDER BY day DESC LIMIT 14`, [id]));
+  const day = p.get("day") || days[0]?.day || feedDay();
+  const rows = await q(`SELECT * FROM yt_ideas WHERE workspace_id=$1 AND day=$2 ORDER BY (status='skipped'), fit DESC NULLS LAST, perf_score DESC`, [id, day]);
+  const items = [];
+  for (const r of rows) {
+    const s = await videoStats(r.video_id);
+    items.push({ id: r.id, day, status: r.status, basis: r.basis, fit: r.fit, perf_score: r.perf_score, error: r.error,
+      production_id: r.production_id, breakdown: r.breakdown, video: s });
+  }
+  return { day, today: feedDay(), days, items, status: await feedStatus(id) };
+}
+
+async function ideaOr404(iid) {
+  const r = await one(`SELECT * FROM yt_ideas WHERE id=$1`, [iid]);
+  if (!r) throw new HttpError(404, "Idea not found");
+  return r;
+}
+
+/** Send an idea to the production queue; the reframe goes into the notes for the content-machine script skill. */
+async function ideaProduce(iid, b) {
+  const idea = await ideaOr404(iid);
+  const r = await productionCreate(idea.workspace_id, { video_id: idea.video_id, format: b.format, notes: b.notes || "" });
+  await q(`UPDATE yt_ideas SET status='picked', production_id=$1, updated_at=now() WHERE id=$2`, [r.id, iid]);
+  return r;
+}
+
+async function ideaStatus(iid, status) {
+  await ideaOr404(iid);
+  // Un-skipping returns an idea to "ready", or to "pending" if it was never broken down.
+  await q(`UPDATE yt_ideas SET status = CASE WHEN $1='ready' AND breakdown IS NULL THEN 'pending' ELSE $1 END, updated_at=now() WHERE id=$2`, [status, iid]);
+  return { ok: true };
+}
+
+/** Send one idea back to the PC for another breakdown. */
+async function ideaRetry(iid) {
+  const idea = await ideaOr404(iid);
+  await q(`UPDATE yt_ideas SET status='pending', attempts=0, error=NULL, updated_at=now() WHERE id=$1`, [iid]);
+  return { ok: true, request_id: await requestBreakdowns(idea.workspace_id) };
+}
+
+async function ideaBreakdown(iid, b) {
+  const r = await saveBreakdown(iid, b);
+  if (r.error) throw new HttpError(r.status || 400, r.error);
+  return r;
+}
+
 // ------------------------------------------------------------------ routes
 const N = x => +x;
 const ROUTES = [
@@ -355,6 +408,14 @@ const ROUTES = [
   ["GET", /^\/compare$/, (m, p) => compare(p)],
   ["POST", /^\/workspaces\/(\d+)\/links$/, (m, p, b) => link(N(m[1]), b, true)],
   ["POST", /^\/workspaces\/(\d+)\/unlink$/, (m, p, b) => link(N(m[1]), b, false)],
+  ["GET", /^\/workspaces\/(\d+)\/ideas$/, (m, p) => ideas(N(m[1]), p)],
+  ["POST", /^\/ideas\/(\d+)\/produce$/, (m, p, b) => ideaProduce(N(m[1]), b)],
+  ["POST", /^\/ideas\/(\d+)\/skip$/, m => ideaStatus(N(m[1]), "skipped")],
+  ["POST", /^\/ideas\/(\d+)\/unskip$/, m => ideaStatus(N(m[1]), "ready")],
+  ["POST", /^\/ideas\/(\d+)\/retry$/, m => ideaRetry(N(m[1]))],
+  ["GET", /^\/feed\/next$/, () => nextRequest()],
+  ["POST", /^\/ideas\/(\d+)\/breakdown$/, (m, p, b) => ideaBreakdown(N(m[1]), b)],
+  ["POST", /^\/feed\/requests\/(\d+)\/done$/, (m, p, b) => finishRequest(N(m[1]), b.message)],
   ["GET", /^\/production$/, (m, p) => productions(p)],
   ["GET", /^\/production\/(\d+)$/, (m, p) => productionGet(N(m[1]), p)],
   ["POST", /^\/workspaces\/(\d+)\/production$/, (m, p, b) => productionCreate(N(m[1]), b)],
