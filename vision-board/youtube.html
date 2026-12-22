@@ -114,6 +114,21 @@ input[type=range]{width:100%;accent-color:var(--acc);height:20px;margin:0}
 
 /* today's ideas tab (daily idea feed) */
 .ideas{padding:6px 28px 40px;display:flex;flex-direction:column;gap:14px}
+.bcard{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px}
+.bcard h4{margin:0 0 6px;font-size:15px;display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap}
+.bcard .meta{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.bcard .src{font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px;white-space:nowrap}
+.src.ysm{background:color-mix(in srgb,#7c3aed 14%,transparent);color:#7c3aed}
+.src.out{background:color-mix(in srgb,#e67700 15%,transparent);color:#c25e00}
+.src.mine{background:color-mix(in srgb,var(--ok) 15%,transparent);color:var(--ok)}
+.bcard .txt{font-size:13px;color:var(--mut);white-space:pre-wrap;max-height:4.5em;overflow:hidden}
+.bcard details .txt{max-height:none}
+.bcard .acts{display:flex;gap:8px;align-items:center;margin-top:10px}
+.ysm{background:var(--panel);border:1px solid var(--line);border-left:3px solid #7c3aed;border-radius:var(--r);padding:12px 16px}
+.ysm.failed{border-left-color:var(--bad)} .ysm.done{border-left-color:var(--ok)}
+.ysm .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap} .ysm .row b{flex:1;min-width:200px}
+.ysm ol{margin:8px 0 0;padding-left:20px;font-size:12.5px;color:var(--mut)} .ysm ol li:last-child{color:var(--fg);font-weight:600}
+.bcard .running{margin-top:8px;font-size:12.5px;color:#7c3aed;display:flex;gap:8px;align-items:center}
 .ihead{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:14px 28px 0;color:var(--mut);font-size:13px}
 .ihead select{width:auto}
 .idea{display:grid;grid-template-columns:260px 1fr;gap:18px;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:14px;box-shadow:var(--shadow)}
@@ -264,6 +279,8 @@ input[type=range]{width:100%;accent-color:var(--acc);height:20px;margin:0}
 
 <script>
 const I = {
+  board:'<rect x="3" y="4" width="5" height="16" rx="1"/><rect x="10" y="4" width="5" height="11" rx="1"/><rect x="17" y="4" width="4" height="7" rx="1"/>',
+  plus:'<path d="M12 5v14M5 12h14"/>',
   fire:'<path d="M12 2c1 3 4 5 4 9a4 4 0 0 1-8 0c0-2 1-3 1-3s-3 1-3 5a6 6 0 0 0 12 0c0-6-6-8-6-11z"/>',
   trend:'<path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/>',
   star:'<path d="M12 2l3 7 7 .6-5.3 4.7 1.6 7.2L12 17.8 5.7 21.5l1.6-7.2L2 9.6 9 9z"/>',
@@ -366,6 +383,7 @@ async function loadTab() {
     if (st.tab === 'channels') st.channels = (await api(`/workspaces/${w.id}/channels`)).channels;
     else if (st.tab === 'trends') st.topics = (await api(`/workspaces/${w.id}/topics?days=30`)).topics;
     else if (st.tab === 'myvideos') { st.my = await api(`/workspaces/${w.id}/myvideos`); if (st.my.refresh) setTimeout(() => refreshIds(st.my.refresh, 'Pulling your videos'), 50); }
+    else if (st.tab === 'board') st.board = await api(`/workspaces/${w.id}/board`);
     else if (st.tab === 'ideas') st.ideas = await api(`/workspaces/${w.id}/ideas${st.ideaDay ? '?day=' + st.ideaDay : ''}`);
     else if (st.tab === 'production') st.prod = (await api(`/production?workspace=${w.id}`)).items;
     else { const r = await api(`/workspaces/${w.id}/videos?days=90`); st.videos = r.videos; st.transcripts = new Set(r.has_transcript); }
@@ -446,6 +464,7 @@ function render() {
     </div>
     <div class="tabs">
       ${tabBtn('ideas', 'bulb', "Today's ideas", st.ideas && st.ideas.day === st.ideas.today ? st.ideas.items.filter(i => i.status === 'ready').length || undefined : undefined)}
+      ${tabBtn('board', 'board', 'Ideas board', st.board ? st.board.items.length : undefined)}
       ${tabBtn('explode', 'fire', 'About to explode', c.explode)}
       ${tabBtn('outliers', 'trend', 'Proven outliers', c.outliers)}
       ${tabBtn('trends', 'hash', 'Trending topics')}
@@ -486,6 +505,7 @@ function contentHtml() {
   if (st.tab === 'myvideos') return myVideosHtml();
   if (st.tab === 'production') return productionHtml();
   if (st.tab === 'ideas') return ideasHtml();
+  if (st.tab === 'board') return boardHtml();
   if (!w.channel_count) return `<div class="empty"><h3>Follow some channels in this niche first</h3>
     <div>Add competitors by link, or let it find channels by topic.</div><button class="btn primary" onclick="setTab('channels')">${ic('users')}Add channels to follow</button></div>`;
   return cardsHtml(filtered());
@@ -750,6 +770,8 @@ function downloadText(name, text) {
 
 // ------------------------------------------------------------------ events
 function bindFilters() {
+  const bq = document.getElementById('bq');
+  if (bq) bq.oninput = () => { st.boardQ = bq.value; const pos = bq.selectionStart; render(); const n = document.getElementById('bq'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } };
   const dSel = document.getElementById('ideaDay'); if (dSel) dSel.onchange = () => { st.ideaDay = dSel.value; loadTab(); };
   const fr = document.getElementById('feedRun'); if (fr) fr.onclick = runFeedNow;
   const on = (id, ev, fn) => { const el = document.getElementById(id); if (el) el.addEventListener(ev, fn); };
@@ -811,7 +833,7 @@ function ideaCard(it) {
       <span class="badge ${tier(v.multiplier || 0)}" title="Views vs channel median">${x1(v.multiplier)}</span>${v.is_short ? '<span class="shorttag">SHORT</span>' : ''}<span class="dur">${dur(v.duration)}</span></a>
     <div class="stats" style="margin-top:8px"><span class="st"><b>${fmt(v.views)}</b> views</span><span class="st"><b>${v.age_days != null ? age(v.age_days) : '–'}</b> old</span>
       <span class="st"><b>${fmt(v.subs)}</b> subs</span><span class="st" title="Typical video on this channel"><b>${fmt(v.median_views)}</b> typical</span></div>`;
-  const status = it.status === 'picked' ? `<span class="pill good">In production</span>`
+  const status = it.status === 'picked' ? `<span class="pill good">${it.airtable_id ? 'On Ideas board' : 'In production'}</span>`
     : it.status === 'skipped' ? `<span class="pill neutral">Skipped</span>` : '';
   let body;
   if (!b) {
@@ -836,8 +858,9 @@ function ideaCard(it) {
         <div class="note" style="margin-top:6px">Fit: ${esc(b.fit.reason)}${it.basis === 'title_and_stats' ? ' · Broken down from the title and numbers only (no transcript).' : ''}</div>
       </details>
       <div class="acts" style="margin-top:10px">
-        ${it.status === 'picked' ? `<button class="btn" onclick="setTab('production')">${ic('clap')}Open production</button>`
-          : `<button class="btn primary" onclick="ideaProduceModal(${it.id})">${ic('clap')}Produce</button>`}
+        ${it.status === 'picked' ? (it.airtable_id ? `<button class="btn" onclick="setTab('board')">${ic('board')}Open Ideas board</button>`
+            : `<button class="btn" onclick="setTab('production')">${ic('clap')}Open production</button>`)
+          : `<button class="btn primary" onclick="ideaProduceModal(${it.id})">${ic('plus')}Add to ideas</button>`}
         <a class="btn" href="${esc(url)}" target="_blank" rel="noopener">${ic('ext')}Watch original</a>
         <span class="sp"></span>
         ${it.status === 'skipped' ? `<button class="btn" onclick="ideaAct(${it.id}, 'unskip')">Undo skip</button>`
@@ -863,11 +886,12 @@ function ideaProduceModal(id) {
   const fmt0 = b.reframe.format === 'short' || (b.reframe.format !== 'long' && it.video?.is_short) ? 'short' : 'long';
   const notes = `Reframe: ${b.reframe.angle}\nWorking title: ${b.reframe.titles[0] || ''}\nHook: ${b.reframe.hook}\nThumbnail: ${b.reframe.thumbnail_concept}`
     + (b.claims_to_check.length ? `\nCheck before using: ${b.claims_to_check.join('; ')}` : '');
-  m.innerHTML = `<h3>Send to production</h3><div class="note" style="margin:-8px 0 12px">${esc(it.video?.title || '')}</div>
-    <div class="fld"><label>Make it as a</label><div class="seg" id="pFmt"><button data-f="long">Long video</button><button data-f="short">Short</button></div></div>
+  m.innerHTML = `<h3>Add to your ideas</h3><div class="note" style="margin:-8px 0 12px">Based on: ${esc(it.video?.title || '')}</div>
+    <div class="fld"><label>Make it as a</label><div class="seg" id="pFmt"><button data-f="long">Long video</button><button data-f="short">Short</button><button data-f="both">Both</button></div></div>
     <div class="fld"><label>Title</label><select id="pTitle">${b.reframe.titles.map((t, i) => `<option value="${i}">${esc(t)}</option>`).join('')}</select></div>
-    <div class="fld"><label>Notes for the rewrite</label><textarea id="pNotes" rows="7">${esc(notes)}</textarea></div>
-    <div class="ft"><span class="sp"></span><button class="btn" onclick="closeAll()">Cancel</button><button class="btn primary" id="pGo">${ic('clap')}Add to queue</button></div>`;
+    <div class="fld"><label>Notes for the script</label><textarea id="pNotes" rows="7">${esc(notes)}</textarea></div>
+    ${destField()}
+    <div class="ft"><span class="sp"></span><button class="btn" onclick="closeAll()">Cancel</button><button class="btn primary" id="pGo">${ic('plus')}Add</button></div>`;
   m.classList.add('on'); document.getElementById('scrim').classList.add('on');
   let f = fmt0;
   const setF = x => { f = x; m.querySelectorAll('[data-f]').forEach(btn => btn.classList.toggle('on', btn.dataset.f === x)); };
@@ -877,9 +901,157 @@ function ideaProduceModal(id) {
     const ta = document.getElementById('pNotes');
     ta.value = ta.value.replace(/^Working title: .*$/m, 'Working title: ' + b.reframe.titles[+e.target.value]);
   };
+  const dest = bindSeg(m, 'data-d', 'Ideas');
   document.getElementById('pGo').onclick = async () => {
-    try { const r = await api(`/ideas/${id}/produce`, { method: 'POST', body: { format: f, notes: document.getElementById('pNotes').value } });
-      closeAll(); toast(r.existing ? 'Already in the production queue' : 'Queued. Tell Claude: “grab my scripts from the content machine”', 5000); loadState(); loadTab();
+    try { const r = await api(`/ideas/${id}/produce`, { method: 'POST', body: { format: f, stage: dest(),
+        title: b.reframe.titles[+document.getElementById('pTitle').value], notes: document.getElementById('pNotes').value } });
+      closeAll(); toast(r.existing ? 'Already on your Ideas board' : dest() === 'Scripting' ? 'Added to Airtable, ready for scripting' : 'Added to your Ideas board', 5000); st.board = null; loadTab();
+    } catch (e) { toast(e.message); }
+  };
+}
+
+// ------------------------------------------------------------------ Ideas board (Airtable content pipeline, Stage = Ideas)
+// One list of every idea, whatever its source: YSM / VidIQ research, the outlier feed, or David's own. lib/yt/pipeline.js
+const SRC_CLASS = { 'YSM / VidIQ': 'ysm', 'Outlier feed': 'out', 'My idea': 'mine' };
+const destField = () => `<div class="fld"><label>Put it</label><div class="seg"><button data-d="Ideas">On the Ideas board</button><button data-d="Scripting">Straight to scripting</button></div>
+  <div class="hint">Scripting moves it into your script → render flow in Airtable.</div></div>`;
+function bindSeg(m, attr, initial) {
+  let v = initial;
+  const set = x => { v = x; m.querySelectorAll(`[${attr}]`).forEach(b => b.classList.toggle('on', b.getAttribute(attr) === x)); };
+  m.querySelectorAll(`[${attr}]`).forEach(b => b.onclick = () => set(b.getAttribute(attr)));
+  set(initial); return () => v;
+}
+
+function boardHtml() {
+  const d = st.board; if (!d) return '';
+  st.boardSrc = st.boardSrc || 'all';
+  const q = (st.boardQ || '').toLowerCase();
+  const counts = { all: d.items.length }; d.items.forEach(i => counts[i.source] = (counts[i.source] || 0) + 1);
+  const items = d.items.filter(i => (st.boardSrc === 'all' || i.source === st.boardSrc) && (!q || `${i.title} ${i.notes} ${i.keywords}`.toLowerCase().includes(q)));
+  const chips = [['all', 'All'], ['YSM / VidIQ', 'YSM / VidIQ'], ['Outlier feed', 'Outlier feed'], ['My idea', 'My ideas']]
+    .map(([k, l]) => `<button class="chipbtn ${st.boardSrc === k ? 'on' : ''}" onclick="st.boardSrc='${k}';render()">${l} <b>${counts[k] || 0}</b></button>`).join('');
+  return `<div class="ihead">${ic('board')}<span>Every idea for ${esc(d.channel)}, whatever its source. <b>Script it</b> moves it to Scripting in Airtable.</span>
+      <span style="flex:1"></span>${d.pc_online ? `<span class="pill good" title="The helper on your PC is open">PC helper open</span>` : `<span class="pill neutral" title="Normal. YSM jobs start when you double-click “Run YSM jobs” on your PC desktop">PC helper closed</span>`}
+      <button class="btn" onclick="ysmModal()">${ic('bulb')}Run YSM</button><button class="btn primary" onclick="newIdeaModal()">${ic('plus')}New idea</button></div>
+    ${ysmPanel(d)}
+    <div class="ihead" style="padding-top:10px">${chips}<span style="flex:1"></span>
+      <div class="search" style="min-width:220px">${ic('search')}<input type="search" id="bq" placeholder="Search ideas…" value="${esc(st.boardQ || '')}"></div></div>
+    <div class="ideas">${items.length ? items.map(boardCard).join('') : `<div class="empty"><b>Nothing here yet</b><div>Add your own with “New idea”, or “Add to ideas” on a card in Today's ideas.</div></div>`}</div>`;
+}
+
+function boardCard(i) {
+  const scores = [i.idea_score != null ? `Idea score ${i.idea_score}` : '', i.vidiq_title_score != null ? `VidIQ title ${i.vidiq_title_score}` : ''].filter(Boolean);
+  const long = (i.notes || '').length > 220;
+  return `<article class="bcard"><h4><span style="flex:1;min-width:200px">${esc(i.title)}</span><span class="src ${SRC_CLASS[i.source] || 'ysm'}">${esc(i.source)}</span></h4>
+    <div class="meta"><span class="pill neutral">${esc(i.format)}</span>${i.date ? `<span class="pill neutral">${esc(i.date)}</span>` : ''}${scores.map(x => `<span class="pill neutral">${esc(x)}</span>`).join('')}</div>
+    ${i.angle ? `<div class="txt" style="color:var(--fg);margin-bottom:6px">${esc(i.angle)}</div>` : ''}
+    ${i.notes ? (long ? `<details><summary class="txt" style="max-height:none;cursor:pointer">${esc(i.notes.slice(0, 220))}… <b>more</b></summary><div class="txt">${esc(i.notes)}</div></details>` : `<div class="txt">${esc(i.notes)}</div>`) : ''}
+    ${i.alt_titles.length ? `<div class="txt" style="margin-top:6px">Other titles: ${i.alt_titles.map(esc).join(' · ')}</div>` : ''}
+    ${runFor(i.id) ? `<div class="running"><div class="spin"></div>${esc(ysmLast(runFor(i.id)))}</div>` : ''}
+    <div class="acts">${runFor(i.id) ? '' : `<button class="btn primary" onclick="scriptIt('${i.id}')" title="YSM researches this idea, writes titles, thumbnail and script into this record">${ic('file')}Script it</button>
+      <button class="btn" onclick="boardStage('${i.id}', 'Scripting')" title="Move it to Scripting without running YSM">Move to Scripting</button>`}
+      ${i.reference ? `<a class="btn" href="${esc(/^https?:/.test(i.reference) ? i.reference : 'https://www.youtube.com/watch?v=' + i.reference)}" target="_blank" rel="noopener">${ic('ext')}Reference</a>` : ''}
+      <span class="sp" style="flex:1"></span><a class="btn" href="${esc(i.url)}" target="_blank" rel="noopener">${ic('link')}Open in Airtable</a></div></article>`;
+}
+
+// ---- YSM runs (lib/yt/ysm.js): queued here, run by the helper on David's PC, stages shown live
+const ysmOpen = r => r.status === 'queued' || r.status === 'working';
+const runFor = rec => (st.board?.ysm || []).find(r => r.source_rec === rec && ysmOpen(r));
+const ysmLast = r => r.status === 'queued' ? (st.board?.pc_online ? 'Waiting for your PC (within a minute)…' : 'Waiting for your PC: double-click “Run YSM jobs” on your desktop')
+  : (r.stages.at(-1)?.text || 'Starting…');
+// The PC step, said the same way everywhere: the helper isn't left running, so David starts it per batch.
+const PC_STEP = 'On your PC, double-click “Run YSM jobs” on the desktop. It runs every waiting job, then closes itself.';
+function ysmSteps(verb) {
+  return `<div class="fld"><label>How it runs</label><ol style="margin:0;padding-left:20px;font-size:13px;line-height:1.6">
+    <li>Press <b>${verb}</b> below. The job waits on this board.</li>
+    <li>${st.board?.pc_online ? 'Your PC helper is open right now, so it starts within a minute. Nothing else to do.' : PC_STEP}</li>
+    <li>Watch each step appear here. When it says <b>Saved to Scripting</b>, the script is in Airtable.</li></ol></div>`;
+}
+function ysmPanel(d) {
+  const runs = (d.ysm || []).filter(r => ysmOpen(r) || (Date.now() - new Date(r.finished_at)) < 864e5);
+  if (!runs.length) return '';
+  const waiting = runs.filter(r => r.status === 'queued').length;
+  const banner = waiting && !d.pc_online ? `<div class="warn" style="font-weight:600;background:color-mix(in srgb,#e67700 12%,transparent);border:1px solid color-mix(in srgb,#e67700 40%,transparent);border-radius:var(--r);padding:10px 14px">${waiting} YSM job${waiting > 1 ? 's' : ''} waiting. ${PC_STEP}</div>` : '';
+  return `<div class="ideas" style="padding-bottom:0">${banner}${runs.map(r => {
+    const src = r.source_rec && d.items.find(i => i.id === r.source_rec);
+    const head = r.title || src?.title || (r.topic ? (r.topic.length > 90 ? r.topic.slice(0, 90) + '…' : r.topic) : 'YSM picks the topic');
+    const status = r.status === 'done' ? `<span class="pill good">Saved to Scripting</span>`
+      : r.status === 'failed' ? `<span class="pill bad">Failed</span>` : `<div class="spin"></div><span class="note">${esc(ysmLast(r))}</span>`;
+    const link = r.record_id ? `<a class="btn" href="https://airtable.com/appvUPdAwbwUMGoCA/${esc(st.board.table || '')}${st.board.table ? '/' : ''}${esc(r.record_id)}" target="_blank" rel="noopener">${ic('link')}Open in Airtable</a>` : '';
+    const cancel = r.status === 'queued' ? `<button class="btn" onclick="ysmCancel(${r.id})">Cancel</button>` : '';
+    const steps = r.stages.length ? `<ol>${r.stages.slice(-8).map(x => `<li>${esc(x.text)}</li>`).join('')}</ol>` : '';
+    return `<div class="ysm ${r.status}"><div class="row">${ic('bulb')}<b>YSM: ${esc(head)}</b>${status}${link}${cancel}</div>
+      ${r.error ? `<div class="warn" style="margin-top:6px">${esc(r.error)}</div>` : ''}${ysmOpen(r) || r.status === 'failed' ? steps : ''}</div>`;
+  }).join('')}</div>`;
+}
+const ysmCost = `<div class="note" style="margin:4px 0 12px">Runs on your PC: research, 6 titles scored in VidIQ, a VidIQ thumbnail, the full script, saved at Stage Scripting. Uses a few VidIQ credits and about 10 minutes of your Claude usage.</div>`;
+function ysmModal() {
+  const m = document.getElementById('modal');
+  m.innerHTML = `<h3>Run YSM</h3>${ysmCost}
+    <div class="fld"><label>Topic (optional)</label><input id="yTopic" placeholder="Leave empty and YSM finds the best opportunity"></div>
+    ${ysmSteps('Run YSM')}
+    <div class="ft"><span class="sp"></span><button class="btn" onclick="closeAll()">Cancel</button><button class="btn primary" id="yGo">${ic('bulb')}Run YSM</button></div>`;
+  m.classList.add('on'); document.getElementById('scrim').classList.add('on');
+  document.getElementById('yGo').onclick = async () => {
+    try { await api(`/workspaces/${st.wsId}/ysm`, { method: 'POST', body: { topic: document.getElementById('yTopic').value } });
+      closeAll(); toast(st.board?.pc_online ? 'Queued. Your PC starts it within a minute.' : 'Queued. Now double-click “Run YSM jobs” on your PC desktop.', 7000); await refreshBoard();
+    } catch (e) { toast(e.message); }
+  };
+}
+function scriptIt(rec) {
+  const i = st.board.items.find(x => x.id === rec), m = document.getElementById('modal');
+  const topic = (i.title + (i.angle ? ' - ' + i.angle : '') + (i.notes ? '. Notes: ' + i.notes : '')).slice(0, 1400);
+  m.innerHTML = `<h3>Script it with YSM</h3><div class="note" style="margin:-8px 0 4px">${esc(i.title)}</div>${ysmCost}
+    <div class="note" style="margin-bottom:12px">YSM fills in this same Airtable record (no duplicate) and moves it to Scripting.</div>
+    ${ysmSteps('Script it')}
+    <div class="ft"><span class="sp"></span><button class="btn" onclick="closeAll()">Cancel</button><button class="btn primary" id="sGo">${ic('file')}Script it</button></div>`;
+  m.classList.add('on'); document.getElementById('scrim').classList.add('on');
+  document.getElementById('sGo').onclick = async () => {
+    try { const r = await api(`/workspaces/${st.wsId}/ysm`, { method: 'POST', body: { topic, source_rec: rec } });
+      closeAll(); toast(r.existing ? 'YSM is already on this one' : st.board?.pc_online ? 'Queued. Your PC starts it within a minute.' : 'Queued. Now double-click “Run YSM jobs” on your PC desktop.', 7000); await refreshBoard();
+    } catch (e) { toast(e.message); }
+  };
+}
+async function ysmCancel(id) { try { await api(`/ysm/${id}/cancel`, { method: 'POST' }); await refreshBoard(); } catch (e) { toast(e.message); } }
+async function refreshBoard() {
+  st.board = await api(`/workspaces/${st.wsId}/board`);
+  if (st.tab === 'board') { const c = document.getElementById('content'); if (c) { c.innerHTML = contentHtml(); bindFilters(); } }
+}
+// While YSM runs, refresh the board every 10 s so stages appear as they land.
+setInterval(() => {
+  if (st.tab !== 'board' || document.hidden || !(st.board?.ysm || []).some(ysmOpen)) return;
+  if (document.getElementById('modal').classList.contains('on')) return;
+  refreshBoard().catch(() => {});
+}, 10000);
+
+async function boardStage(rec, stage) {
+  try {
+    await api(`/workspaces/${st.wsId}/board/${rec}/stage`, { method: 'POST', body: { stage } });
+    st.board.items = st.board.items.filter(i => i.id !== rec); render();
+    toast('Moved to Scripting. It is in your script → render flow now.', 4000);
+  } catch (e) { toast(e.message); }
+}
+
+function newIdeaModal() {
+  const m = document.getElementById('modal');
+  m.innerHTML = `<h3>New video idea</h3><div class="note" style="margin:-8px 0 12px">For ${esc(st.board?.channel || '')}</div>
+    <div class="fld"><label>Working title</label><input id="nTitle" placeholder="e.g. The 3 mortgage mistakes costing Canadians $40K"></div>
+    <div class="fld"><label>Make it as a</label><div class="seg"><button data-f="Long">Long video</button><button data-f="Short">Short</button><button data-f="Both">Both</button></div></div>
+    <div class="fld"><label>Your angle and notes</label><textarea id="nNotes" rows="6" placeholder="What is the point of view? Who is it for? Key points, stories, numbers to check…"></textarea></div>
+    <div class="fld"><label>Reference video (optional)</label><input id="nRef" placeholder="YouTube link that inspired it"></div>
+    ${destField()}
+    <div class="ft"><span class="sp"></span><button class="btn" onclick="closeAll()">Cancel</button><button class="btn primary" id="nGo">${ic('plus')}Add idea</button></div>`;
+  m.classList.add('on'); document.getElementById('scrim').classList.add('on');
+  const fmt = bindSeg(m, 'data-f', 'Long'), dest = bindSeg(m, 'data-d', 'Ideas');
+  document.getElementById('nTitle').focus();
+  document.getElementById('nGo').onclick = async () => {
+    const title = document.getElementById('nTitle').value.trim();
+    if (!title) return toast('Give it a working title');
+    try {
+      const r = await api(`/workspaces/${st.wsId}/board`, { method: 'POST', body: { title, format: fmt(), stage: dest(),
+        notes: document.getElementById('nNotes').value, reference: document.getElementById('nRef').value } });
+      closeAll(); toast(dest() === 'Scripting' ? 'Added, ready for scripting' : 'Added to your Ideas board', 4000);
+      if (dest() === 'Ideas' && st.board) { st.board.items.unshift(r.item); render(); }
     } catch (e) { toast(e.message); }
   };
 }

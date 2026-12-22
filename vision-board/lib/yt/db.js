@@ -50,11 +50,17 @@ const SCHEMA = [
      status TEXT NOT NULL DEFAULT 'pending', basis TEXT, breakdown JSONB, fit INT, error TEXT, attempts INT NOT NULL DEFAULT 0,
      production_id INT, created_at TIMESTAMPTZ DEFAULT now(), updated_at TIMESTAMPTZ DEFAULT now(), UNIQUE(workspace_id, video_id))`,
   `CREATE INDEX IF NOT EXISTS yt_ideas_day ON yt_ideas(workspace_id, day)`,
+  // Airtable content-pipeline record an outlier idea was sent to (Ideas board, lib/yt/pipeline.js)
+  `ALTER TABLE yt_ideas ADD COLUMN IF NOT EXISTS airtable_id TEXT`,
   `CREATE TABLE IF NOT EXISTS yt_feed_runs(id SERIAL PRIMARY KEY, day DATE, started_at TIMESTAMPTZ DEFAULT now(), finished_at TIMESTAMPTZ, info JSONB)`,
   // "Get today's ideas" leaves a request here; the helper on David's PC claims it and breaks the ideas down.
   `CREATE TABLE IF NOT EXISTS yt_feed_requests(id SERIAL PRIMARY KEY, workspace_id INT NOT NULL, status TEXT NOT NULL DEFAULT 'queued',
      requested_at TIMESTAMPTZ DEFAULT now(), claimed_at TIMESTAMPTZ, finished_at TIMESTAMPTZ, message TEXT)`,
   `CREATE TABLE IF NOT EXISTS yt_feed_pc(id INT PRIMARY KEY, seen_at TIMESTAMPTZ)`,
+  // YSM runs queued from the Ideas board; the PC helper runs the skill and posts stages (lib/yt/ysm.js)
+  `CREATE TABLE IF NOT EXISTS yt_ysm_runs(id SERIAL PRIMARY KEY, workspace_id INT NOT NULL, topic TEXT, source_rec TEXT,
+     status TEXT NOT NULL DEFAULT 'queued', stages JSONB NOT NULL DEFAULT '[]'::jsonb, record_id TEXT, title TEXT, error TEXT,
+     requested_at TIMESTAMPTZ DEFAULT now(), claimed_at TIMESTAMPTZ, finished_at TIMESTAMPTZ, updated_at TIMESTAMPTZ DEFAULT now())`,
 ];
 
 export async function q(text, params = []) {
