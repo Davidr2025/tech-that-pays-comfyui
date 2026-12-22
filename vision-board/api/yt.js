@@ -422,8 +422,24 @@ async function ideaBreakdown(iid, b) {
 
 // ------------------------------------------------------------------ routes
 const N = x => +x;
+// v1 (2026-12-22): the VPS helper sleeps (one check a day) until this page wakes it. machine.lsfg.ca is its own
+// address; hub.lsfg.ca/cm-wake keeps working while the hub exists. Either reaches the helper's listener via Caddy.
+const WAKE_URLS = ["https://machine.lsfg.ca/wake", "https://hub.lsfg.ca/cm-wake"];
+async function wakeHelper() {
+  const tok = process.env.CONTENT_MACHINE_TOKEN;
+  if (!tok) return { awake: false, error: "CONTENT_MACHINE_TOKEN isn't set" };
+  for (const u of WAKE_URLS) {
+    try {
+      const r = await (globalThis.__wakeFetch || fetch)(u, { method: "POST", headers: { Authorization: `Bearer ${tok}` }, signal: AbortSignal.timeout(5000) });
+      if (r.ok) return { awake: true, via: new URL(u).host };
+    } catch { /* address missing or helper down: try the next one */ }
+  }
+  return { awake: false };
+}
+
 const ROUTES = [
   ["GET", /^\/state$/, () => state()],
+  ["POST", /^\/helper\/wake$/, () => wakeHelper()],
   ["POST", /^\/workspaces$/, (m, p, b) => createWs(b)],
   ["PATCH", /^\/workspaces\/(\d+)$/, (m, p, b) => updateWs(N(m[1]), b)],
   ["DELETE", /^\/workspaces\/(\d+)$/, m => deleteWs(N(m[1]))],
