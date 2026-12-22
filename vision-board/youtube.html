@@ -432,7 +432,7 @@ function renderSide() {
   document.getElementById('qText').textContent = `${fmt(u)} / ${fmt(l)}`;
   document.getElementById('qBar').style.width = Math.min(100, u / l * 100) + '%';
   document.getElementById('sched').innerHTML = `${ic('clock')}<span>Updates only when you press Refresh</span>`
-    + (st.pending ? `<div style="margin-top:6px;color:var(--acc)">${st.pending} script(s) waiting for your PC: tell Claude “fill my transcripts”</div>` : '');
+    + (st.pending ? `<div style="margin-top:6px;color:var(--acc)">${st.pending} script(s) waiting: the helper fetches them within 10 minutes</div>` : '');
 }
 function renderJob() {
   const el = document.getElementById('job'); if (!el) return;
@@ -804,23 +804,23 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') closeAll(); 
 // ------------------------------------------------------------------ actions
 
 // ------------------------------------------------------------------ today's ideas (daily idea feed)
-// "Get today's ideas" → api/yt-feed.js scans and picks (lib/yt/feed.js); the helper on David's PC breaks them down.
+// "Get today's ideas" → api/yt-feed.js scans and picks (lib/yt/feed.js); the always-on helper on the VPS breaks them down.
 function ideasHtml() {
   const d = st.ideas, w = ws();
   if (!d) return '';
   const dayOpts = d.days.length ? d.days.map(x => `<option value="${x.day}" ${x.day === d.day ? 'selected' : ''}>${x.day === d.today ? 'Today' : esc(x.day)} (${x.n})</option>`).join('') : `<option>Today</option>`;
   const s = d.status || {}, rq = s.request;
-  const pc = s.pc_online ? `<span class="pill good" title="The content-machine helper on your PC checked in ${ago(s.pc_seen_at)}">PC ready</span>`
-    : `<span class="pill bad" title="${s.pc_seen_at ? 'Last seen ' + ago(s.pc_seen_at) : 'Never seen'}. Start “Content Machine helper” on your PC.">PC offline</span>`;
+  const pc = s.pc_online ? `<span class="pill good" title="The Content Machine helper on your server checked in ${ago(s.pc_seen_at)}">Helper running</span>`
+    : `<span class="pill bad" title="${s.pc_seen_at ? 'Last seen ' + ago(s.pc_seen_at) : 'Never seen'}. The helper on your server isn't checking in. Tell Claude: the Content Machine helper is offline.">Helper offline</span>`;
   let prog = '';
   if (st.feedRunning) prog = '<div class="spin"></div>Scanning channels and picking ideas…';
-  else if (rq && rq.status === 'queued') prog = s.pc_online ? '<div class="spin"></div>Waiting for your PC to start (within a minute)…'
-    : '<span class="warn">Waiting for your PC: it is offline. Start “Content Machine helper” on your PC.</span>';
-  else if (rq && rq.status === 'working') prog = `<div class="spin"></div>Your PC is breaking them down… ${s.pending} left`;
+  else if (rq && rq.status === 'queued') prog = s.pc_online ? '<div class="spin"></div>Starting within a minute…'
+    : '<span class="warn">Waiting: the helper on your server is offline. Tell Claude the Content Machine helper is offline.</span>';
+  else if (rq && rq.status === 'working') prog = `<div class="spin"></div>Breaking them down… ${s.pending} left`;
   else if (rq && rq.status === 'done' && rq.message) prog = `<span title="${esc(rq.message)}">Last breakdown ${ago(rq.finished_at)}</span>`;
   const head = `<div class="ihead">${ic('bulb')}<span>Outliers from the channels you follow, broken down and reframed for you.</span>
     <span style="flex:1"></span><select id="ideaDay">${dayOpts}</select>${pc}
-    <button class="btn primary" id="feedRun" ${st.feedRunning ? 'disabled' : ''} title="Refresh the channels, pick up to 10 new ideas and have your PC break them down (a few minutes)">${ic('bulb')}Get today's ideas</button></div>
+    <button class="btn primary" id="feedRun" ${st.feedRunning ? 'disabled' : ''} title="Refresh the channels, pick up to 10 new ideas and have Claude break them down (a few minutes)">${ic('bulb')}Get today's ideas</button></div>
     ${prog ? `<div class="ihead" style="padding-top:8px">${prog}</div>` : ''}`;
   if (!w.channel_count) return head + `<div class="empty"><h3>Follow some channels first</h3><div>The feed picks its ideas from the channels this workspace follows.</div><button class="btn primary" onclick="setTab('channels')">${ic('users')}Add channels to follow</button></div>`;
   if (!d.items.length) return head + `<div class="empty"><h3>No ideas for ${d.day === d.today ? 'today' : esc(d.day)} yet</h3><div>Press “Get today's ideas” when you are prepping videos. It takes a few minutes.</div></div>`;
@@ -839,7 +839,7 @@ function ideaCard(it) {
   if (!b) {
     body = it.status === 'failed'
       ? `<div class="warn">Breakdown failed: ${esc(it.error || 'unknown error')}</div>`
-      : `<div class="note">${it.status === 'working' ? 'Your PC is breaking this one down…' : 'Waiting for your PC to break this one down.'}</div>`;
+      : `<div class="note">${it.status === 'working' ? 'Breaking this one down…' : 'Waiting to be broken down (starts within a minute).'}</div>`;
     if (it.status === 'failed') body += `<div class="acts" style="border:0"><button class="btn" onclick="ideaAct(${it.id}, 'retry')">${ic('refresh')}Try again</button></div>`;
   } else {
     body = `
@@ -875,7 +875,7 @@ function ideaCard(it) {
 
 async function ideaAct(id, act) {
   try {
-    if (act === 'retry') toast('Sent back to your PC', 3000);
+    if (act === 'retry') toast('Sent back for another try', 3000);
     await api(`/ideas/${id}/${act}`, { method: 'POST' });
     await loadTab();
   } catch (e) { toast(e.message); }
@@ -931,7 +931,7 @@ function boardHtml() {
   const chips = [['all', 'All'], ['YSM / VidIQ', 'YSM / VidIQ'], ['Outlier feed', 'Outlier feed'], ['My idea', 'My ideas']]
     .map(([k, l]) => `<button class="chipbtn ${st.boardSrc === k ? 'on' : ''}" onclick="st.boardSrc='${k}';render()">${l} <b>${counts[k] || 0}</b></button>`).join('');
   return `<div class="ihead">${ic('board')}<span>Every idea for ${esc(d.channel)}, whatever its source. <b>Script it</b> moves it to Scripting in Airtable.</span>
-      <span style="flex:1"></span>${d.pc_online ? `<span class="pill good" title="The helper on your PC is open">PC helper open</span>` : `<span class="pill neutral" title="Normal. YSM jobs start when you double-click “Run YSM jobs” on your PC desktop">PC helper closed</span>`}
+      <span style="flex:1"></span>${d.pc_online ? `<span class="pill good" title="The Content Machine helper on your server is running: YSM jobs start within a minute">Helper running</span>` : `<span class="pill bad" title="The helper on your server isn't checking in. Tell Claude: the Content Machine helper is offline.">Helper offline</span>`}
       <button class="btn" onclick="ysmModal()">${ic('bulb')}Run YSM</button><button class="btn primary" onclick="newIdeaModal()">${ic('plus')}New idea</button></div>
     ${ysmPanel(d)}
     <div class="ihead" style="padding-top:10px">${chips}<span style="flex:1"></span>
@@ -954,17 +954,17 @@ function boardCard(i) {
       <span class="sp" style="flex:1"></span><a class="btn" href="${esc(i.url)}" target="_blank" rel="noopener">${ic('link')}Open in Airtable</a></div></article>`;
 }
 
-// ---- YSM runs (lib/yt/ysm.js): queued here, run by the helper on David's PC, stages shown live
+// ---- YSM runs (lib/yt/ysm.js): queued here, run by the always-on helper on the VPS, stages shown live
 const ysmOpen = r => r.status === 'queued' || r.status === 'working';
 const runFor = rec => (st.board?.ysm || []).find(r => r.source_rec === rec && ysmOpen(r));
-const ysmLast = r => r.status === 'queued' ? (st.board?.pc_online ? 'Waiting for your PC (within a minute)…' : 'Waiting for your PC: double-click “Run YSM jobs” on your desktop')
+const ysmLast = r => r.status === 'queued' ? (st.board?.pc_online ? 'Starting within a minute…' : 'Waiting: the helper on your server is offline')
   : (r.stages.at(-1)?.text || 'Starting…');
-// The PC step, said the same way everywhere: the helper isn't left running, so David starts it per batch.
-const PC_STEP = 'On your PC, double-click “Run YSM jobs” on the desktop. It runs every waiting job, then closes itself.';
+// v2 (2026-12-22): the helper runs on the VPS all the time, so there is no PC step any more.
+const PC_STEP = 'The helper on your server is offline right now. Tell Claude: the Content Machine helper is offline.';
 function ysmSteps(verb) {
   return `<div class="fld"><label>How it runs</label><ol style="margin:0;padding-left:20px;font-size:13px;line-height:1.6">
     <li>Press <b>${verb}</b> below. The job waits on this board.</li>
-    <li>${st.board?.pc_online ? 'Your PC helper is open right now, so it starts within a minute. Nothing else to do.' : PC_STEP}</li>
+    <li>${st.board?.pc_online ? 'It starts within a minute on your server. Nothing to do on your PC: it can be off.' : PC_STEP}</li>
     <li>Watch each step appear here. When it says <b>Saved to Scripting</b>, the script is in Airtable.</li></ol></div>`;
 }
 function ysmPanel(d) {
@@ -984,7 +984,7 @@ function ysmPanel(d) {
       ${r.error ? `<div class="warn" style="margin-top:6px">${esc(r.error)}</div>` : ''}${ysmOpen(r) || r.status === 'failed' ? steps : ''}</div>`;
   }).join('')}</div>`;
 }
-const ysmCost = `<div class="note" style="margin:4px 0 12px">Runs on your PC: research, 6 titles scored in VidIQ, a VidIQ thumbnail, the full script, saved at Stage Scripting. Uses a few VidIQ credits and about 10 minutes of your Claude usage.</div>`;
+const ysmCost = `<div class="note" style="margin:4px 0 12px">Runs on your server: research, 6 titles scored in VidIQ, a VidIQ thumbnail, the full script, saved at Stage Scripting. Uses a few VidIQ credits and about 10 minutes of your Claude usage.</div>`;
 function ysmModal() {
   const m = document.getElementById('modal');
   m.innerHTML = `<h3>Run YSM</h3>${ysmCost}
@@ -994,7 +994,7 @@ function ysmModal() {
   m.classList.add('on'); document.getElementById('scrim').classList.add('on');
   document.getElementById('yGo').onclick = async () => {
     try { await api(`/workspaces/${st.wsId}/ysm`, { method: 'POST', body: { topic: document.getElementById('yTopic').value } });
-      closeAll(); toast(st.board?.pc_online ? 'Queued. Your PC starts it within a minute.' : 'Queued. Now double-click “Run YSM jobs” on your PC desktop.', 7000); await refreshBoard();
+      closeAll(); toast(st.board?.pc_online ? 'Queued. It starts within a minute.' : 'Queued, but the helper on your server is offline. Tell Claude.', 7000); await refreshBoard();
     } catch (e) { toast(e.message); }
   };
 }
@@ -1008,7 +1008,7 @@ function scriptIt(rec) {
   m.classList.add('on'); document.getElementById('scrim').classList.add('on');
   document.getElementById('sGo').onclick = async () => {
     try { const r = await api(`/workspaces/${st.wsId}/ysm`, { method: 'POST', body: { topic, source_rec: rec } });
-      closeAll(); toast(r.existing ? 'YSM is already on this one' : st.board?.pc_online ? 'Queued. Your PC starts it within a minute.' : 'Queued. Now double-click “Run YSM jobs” on your PC desktop.', 7000); await refreshBoard();
+      closeAll(); toast(r.existing ? 'YSM is already on this one' : st.board?.pc_online ? 'Queued. It starts within a minute.' : 'Queued, but the helper on your server is offline. Tell Claude.', 7000); await refreshBoard();
     } catch (e) { toast(e.message); }
   };
 }
@@ -1064,15 +1064,15 @@ async function runFeedNow() {
     if (r.status === 401) { location.href = '/login.html'; return; }
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(j.error || r.statusText);
-    toast(j.picked ? `Picked ${j.picked} new idea(s). Your PC is breaking them down.`
-      : j.pending ? 'No new picks; your PC will finish the ones waiting.'
+    toast(j.picked ? `Picked ${j.picked} new idea(s). Claude is breaking them down.`
+      : j.pending ? 'No new picks; the ones waiting will be finished.'
       : j.today_total >= 10 ? "You already have today's 10 ideas."
       : 'No new outliers right now. Try again later or follow more channels.', 6000);
   } catch (e) { toast('Failed: ' + e.message, 7000); }
   st.feedRunning = false; st.ideaDay = null; await loadState(); await loadTab();
 }
 
-// While the PC is working, refresh the ideas tab every 10 s so breakdowns appear as they land.
+// While the helper is working, refresh the ideas tab every 10 s so breakdowns appear as they land.
 setInterval(async () => {
   const s = st.ideas && st.ideas.status;
   if (st.tab !== 'ideas' || st.feedRunning || document.hidden || !s || !(s.pending || (s.request && ['queued', 'working'].includes(s.request.status)))) return;
