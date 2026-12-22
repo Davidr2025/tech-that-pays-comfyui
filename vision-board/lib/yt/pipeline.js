@@ -52,7 +52,7 @@ export async function listIdeas(ws) {
     offset = page.offset;
   } while (offset && items.length < 500);
   items.sort((a, b) => (b.date || "").localeCompare(a.date || ""));
-  return { channel: ch.label, items };
+  return { channel: ch.label, table: ch.table, items };
 }
 
 /** Create an idea record. `idea`: {title, source, format, stage, notes, angle, titles[], reference, keywords}. */

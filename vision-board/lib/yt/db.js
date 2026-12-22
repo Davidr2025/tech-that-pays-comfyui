@@ -57,6 +57,10 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS yt_feed_requests(id SERIAL PRIMARY KEY, workspace_id INT NOT NULL, status TEXT NOT NULL DEFAULT 'queued',
      requested_at TIMESTAMPTZ DEFAULT now(), claimed_at TIMESTAMPTZ, finished_at TIMESTAMPTZ, message TEXT)`,
   `CREATE TABLE IF NOT EXISTS yt_feed_pc(id INT PRIMARY KEY, seen_at TIMESTAMPTZ)`,
+  // YSM runs queued from the Ideas board; the PC helper runs the skill and posts stages (lib/yt/ysm.js)
+  `CREATE TABLE IF NOT EXISTS yt_ysm_runs(id SERIAL PRIMARY KEY, workspace_id INT NOT NULL, topic TEXT, source_rec TEXT,
+     status TEXT NOT NULL DEFAULT 'queued', stages JSONB NOT NULL DEFAULT '[]'::jsonb, record_id TEXT, title TEXT, error TEXT,
+     requested_at TIMESTAMPTZ DEFAULT now(), claimed_at TIMESTAMPTZ, finished_at TIMESTAMPTZ, updated_at TIMESTAMPTZ DEFAULT now())`,
 ];
 
 export async function q(text, params = []) {

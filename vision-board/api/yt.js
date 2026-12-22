@@ -7,6 +7,7 @@ import {
   QuotaError, quotaToday, resolveChannel, fetchChannels, refreshChannels, searchYouTube, ensureVideo, getTranscript, paragraphs,
 } from "../lib/yt/youtube.js";
 import { listIdeas, createIdea, setStage } from "../lib/yt/pipeline.js";
+import { queueYsm, listYsm, cancelYsm, nextYsm, ysmProgress, ysmDone } from "../lib/yt/ysm.js";
 import { feedDay, feedStatus, requestBreakdowns, nextRequest, saveBreakdown, finishRequest } from "../lib/yt/feed.js";
 import { compute, topicTable, videoStats, myVideos, titleDiff, scriptStats, shingleSimilarity, diagnose, growthFraction } from "../lib/yt/engine.js";
 
@@ -15,7 +16,9 @@ const STATUSES = ["queued", "scripted", "in_production", "published"];
 const TOKEN_ROUTES = [/^GET \/production(\/\d+)?$/, /^POST \/production\/\d+\/script$/, /^GET \/transcript-requests$/,
   /^POST \/transcripts$/, /^POST \/import$/, /^GET \/state$/,
   // idea feed: the PC helper claims breakdown requests and posts results
-  /^GET \/feed\/next$/, /^POST \/ideas\/\d+\/breakdown$/, /^POST \/feed\/requests\/\d+\/done$/];
+  /^GET \/feed\/next$/, /^POST \/ideas\/\d+\/breakdown$/, /^POST \/feed\/requests\/\d+\/done$/,
+  // YSM runs queued from the Ideas board
+  /^GET \/ysm\/next$/, /^POST \/ysm\/\d+\/progress$/, /^POST \/ysm\/\d+\/done$/];
 
 class HttpError extends Error { constructor(status, msg) { super(msg); this.status = status; } }
 const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json" } });
@@ -376,7 +379,12 @@ async function ideaProduce(iid, b) {
 }
 
 // Ideas board: the Airtable Ideas stage for this workspace's channel, from every source.
-async function boardList(id) { return listIdeas(await wsOr404(id)); }
+async function boardList(id) {
+  const [board, runs, st] = await Promise.all([listIdeas(await wsOr404(id)), listYsm(id), feedStatus(id)]);
+  return { ...board, ysm: runs, pc_online: st.pc_online };
+}
+const ok = r => { if (r.error) throw new HttpError(r.status || 400, r.error); return r; };
+async function ysmQueue(id, b) { return ok(await queueYsm(await wsOr404(id), b)); }
 async function boardCreate(id, b) {
   const r = await createIdea(await wsOr404(id), { ...b, source: "My idea" });
   if (r.error) throw new HttpError(r.status || 400, r.error);
@@ -437,6 +445,11 @@ const ROUTES = [
   ["GET", /^\/workspaces\/(\d+)\/board$/, m => boardList(N(m[1]))],
   ["POST", /^\/workspaces\/(\d+)\/board$/, (m, p, b) => boardCreate(N(m[1]), b)],
   ["POST", /^\/workspaces\/(\d+)\/board\/(rec[A-Za-z0-9]{14})\/stage$/, (m, p, b) => boardStage(N(m[1]), m[2], b)],
+  ["POST", /^\/workspaces\/(\d+)\/ysm$/, (m, p, b) => ysmQueue(N(m[1]), b)],
+  ["POST", /^\/ysm\/(\d+)\/cancel$/, async m => ok(await cancelYsm(N(m[1])))],
+  ["GET", /^\/ysm\/next$/, () => nextYsm()],
+  ["POST", /^\/ysm\/(\d+)\/progress$/, async (m, p, b) => ok(await ysmProgress(N(m[1]), b.text))],
+  ["POST", /^\/ysm\/(\d+)\/done$/, async (m, p, b) => ok(await ysmDone(N(m[1]), b))],
   ["POST", /^\/ideas\/(\d+)\/skip$/, m => ideaStatus(N(m[1]), "skipped")],
   ["POST", /^\/ideas\/(\d+)\/unskip$/, m => ideaStatus(N(m[1]), "ready")],
   ["POST", /^\/ideas\/(\d+)\/retry$/, m => ideaRetry(N(m[1]))],
