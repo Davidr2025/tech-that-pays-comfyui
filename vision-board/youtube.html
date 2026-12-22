@@ -129,6 +129,23 @@ input[type=range]{width:100%;accent-color:var(--acc);height:20px;margin:0}
 .ysm .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap} .ysm .row b{flex:1;min-width:200px}
 .ysm ol{margin:8px 0 0;padding-left:20px;font-size:12.5px;color:var(--mut)} .ysm ol li:last-child{color:var(--fg);font-weight:600}
 .bcard .running{margin-top:8px;font-size:12.5px;color:#7c3aed;display:flex;gap:8px;align-items:center}
+/* Render tab (v1, 2026-12-22) */
+.rcard{display:grid;grid-template-columns:150px 1fr;gap:14px}
+.rcard .av{width:150px;aspect-ratio:16/9;border-radius:8px;object-fit:cover;background:var(--line)}
+.rbar{height:6px;border-radius:9px;background:var(--line);overflow:hidden;margin:8px 0 2px} .rbar i{display:block;height:100%;background:#7c3aed}
+.ogrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px}
+.ocard{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;display:flex;flex-direction:column}
+.ocard img{width:100%;aspect-ratio:16/9;object-fit:cover;display:block;background:var(--line);cursor:zoom-in}
+.ocard .b{padding:8px 10px;display:flex;flex-direction:column;gap:6px;font-size:12.5px;flex:1}
+.ocard .b b{font-size:13px} .ocard .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:auto}
+.ocard .acts .btn{padding:4px 8px;font-size:12px}
+.ocard.pick{cursor:pointer} .ocard.pick.on{outline:3px solid var(--acc);border-color:var(--acc)}
+.ocard .ph{width:100%;aspect-ratio:16/9;display:grid;place-items:center;background:var(--line);color:var(--mut);font-size:12.5px;text-align:center;padding:8px}
+.modal.wide{width:min(760px,96vw);max-height:92vh;overflow:auto}
+.modal .ogrid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+.sec{padding:22px 28px 4px;display:flex;gap:10px;align-items:center;flex-wrap:wrap} .sec h3{margin:0;font-size:15px;flex:1}
+.zoom{position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:40;display:grid;place-items:center;cursor:zoom-out} .zoom img{max-width:94vw;max-height:92vh;border-radius:8px}
+@media (max-width:700px){.rcard{grid-template-columns:1fr}.rcard .av{width:100%}.sec{padding:18px 16px 4px}}
 .ihead{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:14px 28px 0;color:var(--mut);font-size:13px}
 .ihead select{width:auto}
 .idea{display:grid;grid-template-columns:260px 1fr;gap:18px;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:14px;box-shadow:var(--shadow)}
@@ -298,6 +315,9 @@ const I = {
   user:'<circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/>',
   cmp:'<path d="M8 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3M16 3h3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-3M12 2v20"/>',
   link:'<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>',
+  film:'<rect x="2" y="4" width="20" height="16" rx="2"/><path d="M7 4v16M17 4v16M2 9h5M2 15h5M17 9h5M17 15h5"/>',
+  shirt:'<path d="M8 3l4 3 4-3 5 3-2 5-3-1v11H8V10l-3 1-2-5z"/>',
+  play:'<path d="M6 4l14 8-14 8z"/>', up:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/>',
   bulb:'<path d="M9 18h6M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.3h6c0-1 .4-1.8 1-2.3A7 7 0 0 0 12 2z"/>',
   clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', check:'<path d="M20 6L9 17l-5-5"/>',
 };
@@ -384,6 +404,7 @@ async function loadTab() {
     else if (st.tab === 'trends') st.topics = (await api(`/workspaces/${w.id}/topics?days=30`)).topics;
     else if (st.tab === 'myvideos') { st.my = await api(`/workspaces/${w.id}/myvideos`); if (st.my.refresh) setTimeout(() => refreshIds(st.my.refresh, 'Pulling your videos'), 50); }
     else if (st.tab === 'board') st.board = await api(`/workspaces/${w.id}/board`);
+    else if (st.tab === 'render') st.rend = await api(`/workspaces/${w.id}/render`);
     else if (st.tab === 'ideas') st.ideas = await api(`/workspaces/${w.id}/ideas${st.ideaDay ? '?day=' + st.ideaDay : ''}`);
     else if (st.tab === 'production') st.prod = (await api(`/production?workspace=${w.id}`)).items;
     else { const r = await api(`/workspaces/${w.id}/videos?days=90`); st.videos = r.videos; st.transcripts = new Set(r.has_transcript); }
@@ -465,6 +486,7 @@ function render() {
     <div class="tabs">
       ${tabBtn('ideas', 'bulb', "Today's ideas", st.ideas && st.ideas.day === st.ideas.today ? st.ideas.items.filter(i => i.status === 'ready').length || undefined : undefined)}
       ${tabBtn('board', 'board', 'Ideas board', st.board ? st.board.items.length : undefined)}
+      ${tabBtn('render', 'film', 'Render', st.rend ? st.rend.queue.length || undefined : undefined)}
       ${tabBtn('explode', 'fire', 'About to explode', c.explode)}
       ${tabBtn('outliers', 'trend', 'Proven outliers', c.outliers)}
       ${tabBtn('trends', 'hash', 'Trending topics')}
@@ -506,6 +528,7 @@ function contentHtml() {
   if (st.tab === 'production') return productionHtml();
   if (st.tab === 'ideas') return ideasHtml();
   if (st.tab === 'board') return boardHtml();
+  if (st.tab === 'render') return renderTabHtml();
   if (!w.channel_count) return `<div class="empty"><h3>Follow some channels in this niche first</h3>
     <div>Add competitors by link, or let it find channels by topic.</div><button class="btn primary" onclick="setTab('channels')">${ic('users')}Add channels to follow</button></div>`;
   return cardsHtml(filtered());
@@ -1032,6 +1055,187 @@ async function boardStage(rec, stage) {
   } catch (e) { toast(e.message); }
 }
 
+// ------------------------------------------------------------------ Render tab (v1, 2026-12-22, lib/yt/render.js)
+// Scripted videos → pick an outfit → Approve & render. The VPS helper runs renders one at a time and reports each step.
+// Outfits live in Airtable "Avatar Outfits"; new ones come from the AI outfit maker (kie.ai, run on the VPS) or an upload.
+const RJ_OPEN = j => j && (j.status === 'queued' || j.status === 'rendering');
+const OJ_OPEN = j => j.status === 'queued' || j.status === 'working';
+const money = v => '$' + (+v || 0).toFixed(2);
+const helperPill = d => d.pc_online ? `<span class="pill good" title="The helper on your server is running">Helper running</span>`
+  : `<span class="pill bad" title="The helper on your server isn't checking in. Tell Claude: the Content Machine helper is offline.">Helper offline</span>`;
+const estLine = e => e ? `${e.clips} clip${e.clips > 1 ? 's' : ''} · about ${money(e.cost)} · ${e.minutes} min video · about ${Math.round(e.clips * 10.5 + 3)} min to render` : '';
+function zoomImg(src) { const z = document.createElement('div'); z.className = 'zoom'; z.innerHTML = `<img src="${esc(src)}">`; z.onclick = () => z.remove(); document.body.append(z); }
+
+function renderTabHtml() {
+  const d = st.rend; if (!d) return '';
+  // A video sits in one list only: with its latest render (and its Try again) above, or waiting below.
+  const active = d.videos.filter(v => RJ_OPEN(v.job) || (v.job && ['done', 'failed'].includes(v.job.status)));
+  const ready = d.videos.filter(v => !active.includes(v) && v.stage !== 'Done');
+  return `<div class="ihead">${ic('film')}<span>Scripted videos for ${esc(d.channel)}. Pick an outfit, then <b>Approve &amp; render</b>. Renders run one at a time on your server, ${money(d.clip_cost)} per clip.</span>
+      <span style="flex:1"></span>${helperPill(d)}<button class="btn" onclick="document.getElementById('outfitsSec').scrollIntoView({behavior:'smooth'})">${ic('shirt')}Outfits</button></div>
+    ${active.length ? `<div class="sec"><h3>Rendering and recent</h3></div><div class="ideas" style="padding-bottom:0">${active.map(renderCard).join('')}</div>` : ''}
+    <div class="sec"><h3>Ready to render <span class="ct">${ready.length}</span></h3></div>
+    <div class="ideas" style="padding-bottom:0">${ready.length ? ready.map(renderCard).join('')
+      : `<div class="empty"><b>No scripted videos waiting</b><div>Use <b>Script it</b> on the Ideas board. Videos at Scripting, Script Bank, Start Production or Render Failed show here.</div></div>`}</div>
+    ${outfitsSection(d)}`;
+}
+
+function renderCard(v) {
+  const j = v.job, open = RJ_OPEN(j);
+  const stagePill = `<span class="pill ${v.stage === 'Render Failed' ? 'bad' : v.stage === 'Done' ? 'good' : 'neutral'}">${esc(v.stage)}</span>`;
+  let status = '';
+  if (j && j.status === 'queued') status = `<div class="running"><div class="spin"></div>${d_pcOk() ? (st.rend.queue[0]?.id === j.id ? 'Starting within a minute…' : 'Waiting for the render ahead of it') : 'Waiting: the helper on your server is offline'}</div>`;
+  else if (j && j.status === 'rendering') {
+    const pct = j.clips_total ? Math.round((j.clips_done || 0) / j.clips_total * 100) : 3;
+    status = `<div class="rbar"><i style="width:${Math.max(3, pct)}%"></i></div>
+      <div class="running"><div class="spin"></div>${esc(j.stages.at(-1)?.text || 'Starting…')}${j.clips_total ? ` · ${j.clips_done || 0} of ${j.clips_total} clips · ${money(j.cost)} so far` : ''}</div>
+      ${j.stages.length > 1 ? `<details><summary class="note" style="cursor:pointer">All steps</summary><ol class="note">${j.stages.map(s => `<li>${esc(s.text)}</li>`).join('')}</ol></details>` : ''}`;
+  } else if (j && j.status === 'done') status = `<div class="note" style="color:var(--ok);font-weight:600;margin-top:6px">Rendered in the ${esc(j.outfit_name || 'chosen')} outfit · ${money(j.cost)}</div>`;
+  else if (j && j.status === 'failed') status = `<div class="warn" style="margin-top:6px">${esc(j.error || 'The render failed')}</div>`;
+  const canRender = !open && v.stage !== 'Creation In Progress' && !v.script_error;
+  const retry = (j && j.status === 'failed') || v.stage === 'Render Failed';
+  const final = j?.drive_url || v.final_url;
+  const pic = v.image || (st.rend.outfits.find(o => o.default) || {}).image;   // no outfit set yet: it renders in the default
+  return `<article class="bcard rcard">${pic ? `<img class="av" src="${esc(pic)}" onclick="zoomImg('${esc(pic)}')" title="${v.image ? 'Avatar photo on this record' : 'No outfit set yet: the default outfit'}">` : `<div class="av"></div>`}
+    <div><h4><span style="flex:1;min-width:200px">${esc(v.title)}</span>${stagePill}</h4>
+    <div class="meta">${v.est ? `<span class="pill neutral">${esc(estLine(v.est))}</span>` : `<span class="pill bad">${esc(v.script_error || 'No script')}</span>`}${v.date ? `<span class="pill neutral">${esc(v.date)}</span>` : ''}</div>
+    ${status}
+    <div class="acts">${canRender ? `<button class="btn primary" onclick="renderModal('${v.id}')">${ic('play')}${retry ? 'Try again' : 'Approve &amp; render'}</button>` : ''}
+      ${j && j.status === 'queued' ? `<button class="btn" onclick="renderCancel(${j.id})">Cancel</button>` : ''}
+      ${final ? `<a class="btn" href="${esc(final)}" target="_blank" rel="noopener">${ic('play')}Watch video</a>` : ''}
+      <span class="sp" style="flex:1"></span><a class="btn" href="${esc(v.url)}" target="_blank" rel="noopener">${ic('link')}Open in Airtable</a></div></div></article>`;
+}
+const d_pcOk = () => !!st.rend?.pc_online;
+
+function outfitCard(o, opts = {}) {
+  const badges = [o.default ? '<span class="pill good">Default</span>' : '', o.made_with && o.made_with !== 'Original' ? `<span class="pill neutral">${esc(o.made_with)}</span>` : '',
+    o.tested ? '<span class="pill neutral" title="A test render with it looked right">Tested</span>' : (o.made_with !== 'Original' ? '<span class="pill neutral" title="Not test-rendered yet">Untested</span>' : '')].join('');
+  if (opts.pick) return `<div class="ocard pick ${opts.on ? 'on' : ''}" data-o="${o.id}">${o.image ? `<img src="${esc(o.image)}" style="cursor:pointer">` : '<div class="ph">No image</div>'}
+      <div class="b"><b>${esc(o.name)}</b><div class="meta" style="display:flex;gap:4px;flex-wrap:wrap">${badges}</div></div></div>`;
+  return `<div class="ocard">${o.image ? `<img src="${esc(o.image)}" onclick="zoomImg('${esc(o.image_full || o.image)}')">` : '<div class="ph">No image</div>'}
+    <div class="b"><b>${esc(o.name)}</b><div style="display:flex;gap:4px;flex-wrap:wrap">${badges}</div>
+      <div class="acts">${o.default ? '' : `<button class="btn" onclick="outfitDefault('${o.id}')">Make default</button>`}
+        <button class="btn" onclick="outfitPatch('${o.id}', {tested: ${!o.tested}})">${o.tested ? 'Untick tested' : 'Mark tested'}</button>
+        ${o.default ? '' : `<button class="btn" onclick="outfitPatch('${o.id}', {archived: true})" title="Hide it from the picker (stays in Airtable)">${ic('eyeoff')}</button>`}</div></div></div>`;
+}
+
+function outfitJobCard(j) {
+  const head = `<b>${esc(j.prompt)}</b><span class="note">${esc(j.model_name)}</span>`;
+  if (OJ_OPEN(j)) return `<div class="ocard"><div class="ph"><div><div class="spin" style="margin:0 auto 6px"></div>${j.status === 'queued' ? (d_pcOk() ? 'Starting…' : 'Waiting: helper offline') : (j.model === 'gpt' ? 'Making it (about 4 min)…' : 'Making it (about 30 s)…')}</div></div><div class="b">${head}</div></div>`;
+  if (j.status === 'failed') return `<div class="ocard"><div class="ph" style="color:var(--bad)">${esc(j.error || 'It failed')}</div><div class="b">${head}
+      <div class="acts"><button class="btn" onclick="outfitAgain(${j.id})">Try again</button><button class="btn" onclick="outfitDiscard(${j.id})">${ic('x')}</button></div></div></div>`;
+  return `<div class="ocard"><img src="${esc(j.result_url)}" onclick="zoomImg('${esc(j.result_url)}')"><div class="b">${head}
+    <div class="acts"><button class="btn primary" onclick="outfitKeep(${j.id})">Keep</button><button class="btn" onclick="outfitAgain(${j.id})">Try again</button>
+      <button class="btn" onclick="outfitDiscard(${j.id})" title="Discard">${ic('x')}</button></div></div></div>`;
+}
+
+function outfitsSection(d) {
+  const jobs = d.outfit_jobs.filter(j => j.status !== 'kept' && j.status !== 'discarded');
+  return `<div class="sec" id="outfitsSec"><h3>Outfits for ${esc(d.channel)} (${esc(d.format)})</h3>
+      <button class="btn" onclick="document.getElementById('upFile').click()">${ic('up')}Upload photo</button>
+      <button class="btn primary" onclick="outfitMakeModal()">${ic('shirt')}New AI outfit</button>
+      <input type="file" id="upFile" accept="image/png,image/jpeg,image/webp" style="display:none" onchange="outfitUpload(this)"></div>
+    <div class="ideas" style="padding-top:8px">
+      ${jobs.length ? `<div class="note">Previews (kie.ai keeps these for 14 days; press <b>Keep</b> to save one to your library)</div><div class="ogrid">${jobs.map(outfitJobCard).join('')}</div>` : ''}
+      <div class="ogrid">${d.outfits.map(o => outfitCard(o)).join('') || '<div class="empty">No outfits yet</div>'}</div>
+      <div class="note">AI outfits change only the clothes. Before using a new one on a full video, render one short video with it and tick <b>Mark tested</b> if the face and mouth look right.</div></div>`;
+}
+
+function renderModal(rec) {
+  const d = st.rend, v = d.videos.find(x => x.id === rec), m = document.getElementById('modal');
+  let pick = (d.outfits.find(o => o.default) || d.outfits[0] || {}).id;
+  const draw = () => {
+    const o = d.outfits.find(x => x.id === pick);
+    m.innerHTML = `<h3>Approve &amp; render</h3><div class="note" style="margin:-8px 0 10px">${esc(v.title)}</div>
+      <div class="fld"><label>Outfit</label><div class="ogrid">${d.outfits.map(x => outfitCard(x, { pick: true, on: x.id === pick })).join('')}</div></div>
+      ${o && !o.tested ? `<div class="warn" style="margin-bottom:10px;background:color-mix(in srgb,#e67700 12%,transparent);border:1px solid color-mix(in srgb,#e67700 40%,transparent);border-radius:8px;padding:8px 12px;font-size:13px">This outfit hasn't been test-rendered. AI outfits can make the face or mouth drift. On a long video, a short test render first is safer.</div>` : ''}
+      <div class="fld"><label>What it costs</label><div class="note">${esc(estLine(v.est))}. Charged by Runpod (${money(d.clip_cost)} per clip) plus Fish Audio for the voice. Nothing is charged until it starts.</div></div>
+      <div class="fld"><label>What happens</label><ol style="margin:0;padding-left:20px;font-size:13px;line-height:1.6">
+        <li>The outfit goes on this video's Airtable record, which is ticked Approved.</li>
+        <li>${d.pc_online ? 'Your server starts it within a minute' : 'Your server starts it once the helper is back online'}${d.queue.length ? `, after the ${d.queue.length} render${d.queue.length > 1 ? 's' : ''} ahead of it` : ''}. Your PC can be off.</li>
+        <li>Each step shows on this tab. The finished video goes to Google Drive and you get the usual email.</li></ol></div>
+      <div class="ft"><span class="sp"></span><button class="btn" onclick="closeAll()">Cancel</button>
+        <button class="btn primary" id="rGo" ${pick ? '' : 'disabled'}>${ic('play')}Render${v.est ? ` (about ${money(v.est.cost)})` : ''}</button></div>`;
+    m.querySelectorAll('[data-o]').forEach(el => el.onclick = () => { pick = el.dataset.o; draw(); });
+    document.getElementById('rGo').onclick = async () => {
+      const b = document.getElementById('rGo'); b.disabled = true;
+      try { const r = await api(`/workspaces/${st.wsId}/render/${rec}`, { method: 'POST', body: { outfit_id: pick } });
+        closeAll(); toast(r.existing ? 'That video is already queued' : 'Queued. It starts within a minute on your server.', 6000); await refreshRender();
+      } catch (e) { b.disabled = false; toast(e.message, 6000); }
+    };
+  };
+  m.classList.add('wide'); draw();
+  m.classList.add('on'); document.getElementById('scrim').classList.add('on');
+}
+
+const OUTFIT_IDEAS = ['a navy suit with a white open-collar shirt', 'a black crew-neck sweater', 'a fitted charcoal blazer over a black t-shirt',
+  'a light blue button-down shirt, sleeves rolled', 'a dark green quarter-zip pullover', 'a red and green Christmas sweater'];
+function outfitMakeModal(again) {
+  const d = st.rend, m = document.getElementById('modal');
+  let base = again?.base_outfit_id || (d.outfits.find(o => o.default) || d.outfits[0] || {}).id, model = again?.model || 'nano';
+  const draw = (desc = again?.prompt || '') => {
+    m.innerHTML = `<h3>New AI outfit</h3><div class="note" style="margin:-8px 0 10px">Changes only the clothes. Your face, pose, framing and background stay the same.</div>
+      <div class="fld"><label>Start from</label><div class="ogrid">${d.outfits.map(x => outfitCard(x, { pick: true, on: x.id === base })).join('')}</div></div>
+      <div class="fld"><label>The outfit</label><textarea id="oDesc" rows="2" placeholder="e.g. a navy suit with a white open-collar shirt">${esc(desc)}</textarea>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">${OUTFIT_IDEAS.map(x => `<button class="chipbtn" data-idea="${esc(x)}">${esc(x)}</button>`).join('')}</div></div>
+      <div class="fld"><label>Image model</label><div class="seg"><button data-m="nano">Nano Banana · about $0.02</button><button data-m="gpt">GPT Image 2 · about $0.05</button><button data-m="both">Both, to compare</button></div>
+        <div class="hint">Paid from your kie.ai credits. Nano Banana takes about 30 seconds, GPT Image 2 about 4 minutes but keeps the framing closer and the picture sharper. Nothing is saved until you press Keep.</div></div>
+      <div class="ft"><span class="sp"></span><button class="btn" onclick="closeAll()">Cancel</button><button class="btn primary" id="oGo">${ic('shirt')}Make preview</button></div>`;
+    m.querySelectorAll('[data-o]').forEach(el => el.onclick = () => { base = el.dataset.o; draw(document.getElementById('oDesc').value); });
+    m.querySelectorAll('[data-idea]').forEach(el => el.onclick = () => { document.getElementById('oDesc').value = el.dataset.idea; });
+    m.querySelectorAll('[data-m]').forEach(el => { el.classList.toggle('on', el.dataset.m === model); el.onclick = () => { model = el.dataset.m; m.querySelectorAll('[data-m]').forEach(x => x.classList.toggle('on', x.dataset.m === model)); }; });
+    document.getElementById('oGo').onclick = async () => {
+      const prompt = document.getElementById('oDesc').value.trim();
+      if (prompt.length < 3) return toast('Describe the outfit');
+      try {
+        for (const mm of model === 'both' ? ['nano', 'gpt'] : [model])
+          await api(`/workspaces/${st.wsId}/outfits/make`, { method: 'POST', body: { base_outfit_id: base, prompt, model: mm } });
+        closeAll(); toast(model === 'nano' ? 'Making it. The preview appears under Outfits in about 30 seconds.' : 'Making it. Previews appear under Outfits (GPT Image 2 takes about 4 minutes).', 5000); await refreshRender();
+        document.getElementById('outfitsSec')?.scrollIntoView({ behavior: 'smooth' });
+      } catch (e) { toast(e.message, 6000); }
+    };
+  };
+  m.classList.add('wide'); draw();
+  m.classList.add('on'); document.getElementById('scrim').classList.add('on');
+}
+
+async function refreshRender() {
+  st.rend = await api(`/workspaces/${st.wsId}/render`);
+  if (st.tab === 'render') { const c = document.getElementById('content'); if (c) c.innerHTML = contentHtml();
+    const t = document.querySelector('[data-tab=render] .ct'); if (t) t.textContent = st.rend.queue.length || ''; }
+}
+const rAct = async (fn, msg) => { try { await fn(); if (msg) toast(msg, 3500); await refreshRender(); } catch (e) { toast(e.message, 6000); } };
+const renderCancel = id => rAct(() => api(`/workspaces/${st.wsId}/render-jobs/${id}/cancel`, { method: 'POST' }), 'Cancelled');
+const outfitDefault = id => rAct(() => api(`/workspaces/${st.wsId}/outfits/${id}/default`, { method: 'POST' }), 'Default outfit changed');
+const outfitPatch = (id, body) => rAct(() => api(`/workspaces/${st.wsId}/outfits/${id}`, { method: 'PATCH', body }));
+const outfitDiscard = id => rAct(() => api(`/workspaces/${st.wsId}/outfits/jobs/${id}/discard`, { method: 'POST' }));
+function outfitAgain(id) { const j = st.rend.outfit_jobs.find(x => x.id === id); outfitMakeModal(j); }
+async function outfitKeep(id) {
+  const j = st.rend.outfit_jobs.find(x => x.id === id);
+  const name = prompt('Name this outfit', j.prompt.replace(/^an? /i, '').replace(/^./, c => c.toUpperCase()).slice(0, 60));
+  if (name === null) return;
+  await rAct(() => api(`/workspaces/${st.wsId}/outfits/jobs/${id}/keep`, { method: 'POST', body: { name } }), 'Saved to your outfits');
+}
+async function outfitUpload(input) {
+  const f = input.files[0]; input.value = ''; if (!f) return;
+  const name = prompt('Name this outfit', f.name.replace(/\.\w+$/, '')); if (name === null) return;
+  toast('Uploading…');
+  // Shrink to at most 2048 px wide as a JPEG so it fits in one request
+  const img = await createImageBitmap(f), s = Math.min(1, 2048 / img.width);
+  const c = document.createElement('canvas'); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  const data_b64 = c.toDataURL('image/jpeg', 0.9);
+  await rAct(() => api(`/workspaces/${st.wsId}/outfits/upload`, { method: 'POST', body: { name, data_b64, content_type: 'image/jpeg', filename: 'outfit.jpg' } }), 'Outfit added');
+}
+// Refresh while something is happening: every 5 s while an outfit is being made, every 20 s while a render runs.
+let rendTick = 0;
+setInterval(() => {
+  if (st.tab !== 'render' || document.hidden || !st.rend || document.getElementById('modal').classList.contains('on')) return;
+  const outfitBusy = st.rend.outfit_jobs.some(OJ_OPEN), renderBusy = st.rend.queue.length > 0;
+  rendTick++;
+  if (outfitBusy || (renderBusy && rendTick % 4 === 0)) refreshRender().catch(() => {});
+}, 5000);
+
 function newIdeaModal() {
   const m = document.getElementById('modal');
   m.innerHTML = `<h3>New video idea</h3><div class="note" style="margin:-8px 0 12px">For ${esc(st.board?.channel || '')}</div>
@@ -1194,7 +1398,7 @@ async function deleteWs(id) {
   if (!confirm(`Delete “${w.name}”? Its followed-channel list and saved ideas will be removed. Scanned video data is kept.`)) return;
   await api(`/workspaces/${id}`, { method: 'DELETE' }); st.wsId = null; closeAll(); await loadState(); await loadTab();
 }
-function closeAll() { ['drawer', 'modal', 'scrim'].forEach(i => document.getElementById(i).classList.remove('on')); }
+function closeAll() { ['drawer', 'modal', 'scrim'].forEach(i => document.getElementById(i).classList.remove('on')); document.getElementById('modal').classList.remove('wide'); }
 
 // ------------------------------------------------------------------ boot
 if (TAB_DEFAULTS[st.tab]) Object.assign(st.f, TAB_DEFAULTS[st.tab]);

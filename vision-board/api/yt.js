@@ -8,6 +8,7 @@ import {
 } from "../lib/yt/youtube.js";
 import { listIdeas, createIdea, setStage } from "../lib/yt/pipeline.js";
 import { queueYsm, listYsm, cancelYsm, nextYsm, ysmProgress, ysmDone } from "../lib/yt/ysm.js";
+import * as rnd from "../lib/yt/render.js";
 import { feedDay, feedStatus, requestBreakdowns, nextRequest, saveBreakdown, finishRequest } from "../lib/yt/feed.js";
 import { compute, topicTable, videoStats, myVideos, titleDiff, scriptStats, shingleSimilarity, diagnose, growthFraction } from "../lib/yt/engine.js";
 
@@ -18,7 +19,10 @@ const TOKEN_ROUTES = [/^GET \/production(\/\d+)?$/, /^POST \/production\/\d+\/sc
   // idea feed: the PC helper claims breakdown requests and posts results
   /^GET \/feed\/next$/, /^POST \/ideas\/\d+\/breakdown$/, /^POST \/feed\/requests\/\d+\/done$/,
   // YSM runs queued from the Ideas board
-  /^GET \/ysm\/next$/, /^POST \/ysm\/\d+\/progress$/, /^POST \/ysm\/\d+\/done$/];
+  /^GET \/ysm\/next$/, /^POST \/ysm\/\d+\/progress$/, /^POST \/ysm\/\d+\/done$/,
+  // Render tab: the VPS helper runs renders and makes AI outfit images
+  /^GET \/render\/next$/, /^POST \/render\/\d+\/progress$/, /^POST \/render\/\d+\/done$/,
+  /^GET \/outfits\/next$/, /^POST \/outfits\/jobs\/\d+\/done$/];
 
 class HttpError extends Error { constructor(status, msg) { super(msg); this.status = status; } }
 const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json" } });
@@ -450,6 +454,24 @@ const ROUTES = [
   ["GET", /^\/ysm\/next$/, () => nextYsm()],
   ["POST", /^\/ysm\/(\d+)\/progress$/, async (m, p, b) => ok(await ysmProgress(N(m[1]), b.text))],
   ["POST", /^\/ysm\/(\d+)\/done$/, async (m, p, b) => ok(await ysmDone(N(m[1]), b))],
+  // Render tab (lib/yt/render.js)
+  ["GET", /^\/workspaces\/(\d+)\/render$/, async m => {
+    const [board, st] = await Promise.all([rnd.renderBoard(await wsOr404(N(m[1]))), feedStatus(N(m[1]))]);
+    return { ...board, pc_online: st.pc_online };
+  }],
+  ["POST", /^\/workspaces\/(\d+)\/render\/(rec[A-Za-z0-9]{14})$/, async (m, p, b) => ok(await rnd.queueRender(await wsOr404(N(m[1])), m[2], b))],
+  ["POST", /^\/workspaces\/(\d+)\/render-jobs\/(\d+)\/cancel$/, async m => ok(await rnd.cancelRender(await wsOr404(N(m[1])), N(m[2])))],
+  ["POST", /^\/workspaces\/(\d+)\/outfits\/make$/, async (m, p, b) => ok(await rnd.makeOutfit(await wsOr404(N(m[1])), b))],
+  ["POST", /^\/workspaces\/(\d+)\/outfits\/upload$/, async (m, p, b) => ok(await rnd.uploadOutfit(await wsOr404(N(m[1])), b))],
+  ["POST", /^\/workspaces\/(\d+)\/outfits\/jobs\/(\d+)\/keep$/, async (m, p, b) => ok(await rnd.keepOutfit(await wsOr404(N(m[1])), N(m[2]), b))],
+  ["POST", /^\/workspaces\/(\d+)\/outfits\/jobs\/(\d+)\/discard$/, async m => ok(await rnd.discardOutfit(await wsOr404(N(m[1])), N(m[2])))],
+  ["POST", /^\/workspaces\/(\d+)\/outfits\/(rec[A-Za-z0-9]{14})\/default$/, async m => ok(await rnd.setDefaultOutfit(await wsOr404(N(m[1])), m[2]))],
+  ["PATCH", /^\/workspaces\/(\d+)\/outfits\/(rec[A-Za-z0-9]{14})$/, async (m, p, b) => ok(await rnd.updateOutfit(await wsOr404(N(m[1])), m[2], b))],
+  ["GET", /^\/render\/next$/, (m, p) => rnd.nextRender(p.get("resume_only") === "1")],
+  ["POST", /^\/render\/(\d+)\/progress$/, async (m, p, b) => ok(await rnd.renderProgress(N(m[1]), b))],
+  ["POST", /^\/render\/(\d+)\/done$/, async (m, p, b) => ok(await rnd.renderDone(N(m[1]), b))],
+  ["GET", /^\/outfits\/next$/, () => rnd.nextOutfit()],
+  ["POST", /^\/outfits\/jobs\/(\d+)\/done$/, async (m, p, b) => ok(await rnd.outfitDone(N(m[1]), b))],
   ["POST", /^\/ideas\/(\d+)\/skip$/, m => ideaStatus(N(m[1]), "skipped")],
   ["POST", /^\/ideas\/(\d+)\/unskip$/, m => ideaStatus(N(m[1]), "ready")],
   ["POST", /^\/ideas\/(\d+)\/retry$/, m => ideaRetry(N(m[1]))],
