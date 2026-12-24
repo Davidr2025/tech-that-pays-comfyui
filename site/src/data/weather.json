@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-24T01:50:35.375Z",
+  "updatedAt": "2026-12-24T02:36:12.896Z",
   "source": "Open-Meteo",
   "sourceUrl": "https://open-meteo.com/",
   "current": {
@@ -19,8 +19,8 @@
     },
     {
       "date": "2026-12-24",
-      "max": 13,
-      "min": 0,
+      "max": 14,
+      "min": -1,
       "precipChance": 72,
       "text": "Light rain",
       "icon": "🌦️"
