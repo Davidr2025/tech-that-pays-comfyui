@@ -1,12 +1,12 @@
 {
-  "updatedAt": "2026-12-26T01:50:27.477Z",
+  "updatedAt": "2026-12-26T02:20:20.283Z",
   "source": "Open-Meteo",
   "sourceUrl": "https://open-meteo.com/",
   "current": {
-    "temp": -1,
+    "temp": -2,
     "feelsLike": -8,
-    "text": "Mainly clear",
-    "icon": "🌤️"
+    "text": "Clear",
+    "icon": "☀️"
   },
   "days": [
     {
@@ -19,7 +19,7 @@
     },
     {
       "date": "2026-12-26",
-      "max": 5,
+      "max": 4,
       "min": -2,
       "precipChance": 5,
       "text": "Light drizzle",
