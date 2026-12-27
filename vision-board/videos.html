@@ -40,7 +40,20 @@
   .tags{display:flex;gap:5px;flex-wrap:wrap;margin-top:8px}
   .tag{font-size:11px;font-weight:600;padding:2px 7px;border-radius:6px;background:var(--surface-2);color:var(--ink-2)}
   .tag.ok{background:var(--good-soft);color:#14653f} .tag.short{background:var(--accent-soft);color:var(--accent-strong)} .tag.test{background:var(--watch-soft);color:#7a520a}
+  .kcard[draggable=true]{cursor:grab} .kcard.drag{opacity:.45} .kcard.saving{opacity:.6}
+  .kcol.over{outline:2px solid var(--accent);outline-offset:-2px}
   .kempty{font-size:12.5px;color:var(--ink-2);padding:8px 4px;text-align:center}
+  #toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);max-width:min(560px,calc(100vw - 32px));background:var(--ink);color:#fff;padding:11px 16px;border-radius:10px;font-size:14px;line-height:1.45;z-index:50}
+  #toast:empty{display:none}
+  .stagepick{font:inherit;font-size:13px;font-weight:600;padding:6px 9px;border:1px solid var(--border-strong);border-radius:8px;background:var(--surface);color:var(--ink)}
+  .stagepick-l{font-size:12.5px;color:var(--ink-2);margin-left:10px}
+  #render{margin:auto;height:max-content;max-height:90vh;width:min(620px,calc(100vw - 24px));border-radius:14px;padding:22px}
+  #render h2{font-size:20px;font-weight:600;margin:0 0 4px} #render p{font-size:14px;line-height:1.5;margin:8px 0;color:var(--ink-2)}
+  .outfits{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px;margin:14px 0}
+  .outfits label{border:1px solid var(--border-strong);border-radius:10px;overflow:hidden;cursor:pointer;font-size:13px;font-weight:600}
+  .outfits label:has(:checked){outline:3px solid var(--accent)} .outfits img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;background:var(--surface-2)}
+  .outfits span{display:flex;gap:7px;padding:8px 10px;align-items:center}
+  .ract{display:flex;justify-content:flex-end;gap:9px;margin-top:16px}
   .msg{margin:10px 30px;padding:22px;border:1px dashed var(--border-strong);border-radius:12px;color:var(--ink-2);font-size:14px;height:max-content;flex:1}
 
   dialog{border:0;padding:0;margin:0 0 0 auto;height:100vh;max-height:100vh;width:min(660px,100vw);max-width:100vw;background:var(--surface);color:var(--ink);box-shadow:var(--shadow-md)}
@@ -98,6 +111,8 @@
   </main>
 </div>
 <dialog id="detail" aria-labelledby="dTitle"></dialog>
+<dialog id="render" aria-labelledby="rTitle"></dialog>
+<div id="toast" role="status"></div>
 
 <script>
 const $ = id => document.getElementById(id);
@@ -114,24 +129,38 @@ const day = d => d ? new Date(d + 'T12:00').toLocaleDateString(undefined, {month
 const name = v => v.video_title || v.working_title || '';
 
 let channel = 'tech-that-pays', videos = [], loading = 0;
+const link0 = new URLSearchParams(location.search);   // ?channel=…&id=… opens one card (links from YouTube Research)
 try { if (localStorage.videoChannel === 'limitless-mortgages') channel = localStorage.videoChannel; } catch {}
+if (['tech-that-pays', 'limitless-mortgages'].includes(link0.get('channel'))) channel = link0.get('channel');
 
-async function api(query) {
-  const res = await fetch('/api/videos?' + new URLSearchParams(query));
+const api = query => call('/api/videos?' + new URLSearchParams(query));
+const post = (url, body = {}) => call(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+async function call(url, opts) {
+  const res = await fetch(url, opts);
   if (res.status === 401) { location.href = '/login.html'; throw new Error('Signed out'); }
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || `The board answered ${res.status}`);
+  if (!res.ok) throw Object.assign(new Error(data.error || `The board answered ${res.status}`), { data });
   return data;
 }
 
-async function load() {
+let toastTimer;
+function toast(text, ms = 5000) { $('toast').textContent = text; clearTimeout(toastTimer); toastTimer = setTimeout(() => { $('toast').textContent = ''; }, ms); }
+
+async function load(quiet) {
   const mine = ++loading;
+  if (quiet === true) {   // refresh in place: keep what's on screen if it fails
+    try { const data = await api({ channel }); if (mine === loading && !dragging) { videos = data.videos; draw(); } } catch {}
+    return;
+  }
   document.querySelectorAll('#channels button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === channel));
   videos = []; $('sub').textContent = 'Loading…'; $('kanban').innerHTML = '<div class="msg">Loading videos…</div>';
   try {
     const data = await api({ channel });
     if (mine !== loading) return; // the channel was switched while this was on its way
     videos = data.videos; draw();
+    const id = link0.get('id'); link0.delete('id');
+    const v = id && videos.find(x => x.id === id || x.airtable_record_id === id);
+    if (v) open(v.id); else if (id) toast("That video isn't on this board");
   } catch (err) {
     if (mine !== loading) return;
     $('sub').textContent = 'Not loaded'; $('kanban').innerHTML = `<div class="msg">${esc(err.message)}</div>`;
@@ -151,19 +180,74 @@ function card(v) {
     v.final_video_url && ['Video', ''], v.youtube_url && ['On YouTube', 'ok'], v.idea_score != null && [`Idea score ${v.idea_score}`, ''],
   ].filter(Boolean).map(([t, c]) => `<span class="tag ${c}">${esc(t)}</span>`).join('');
   const sub = [v.niche, day(v.date_added)].filter(Boolean).join(' · ');
-  return `<button class="kcard" data-id="${esc(v.id)}"><span class="t${name(v) ? '' : ' none'}">${esc(name(v) || 'No title')}</span>${sub ? `<span class="sub">${esc(sub)}</span>` : ''}${tags ? `<span class="tags">${tags}</span>` : ''}</button>`;
+  return `<div class="kcard" role="button" tabindex="0" draggable="true" data-id="${esc(v.id)}"><span class="t${name(v) ? '' : ' none'}">${esc(name(v) || 'No title')}</span>${sub ? `<span class="sub">${esc(sub)}</span>` : ''}${tags ? `<span class="tags">${tags}</span>` : ''}</div>`;
 }
 
 function draw() {
+  const scroll = Object.fromEntries([...document.querySelectorAll('.kcol')].map(c => [c.dataset.stage, c.querySelector('.klist').scrollTop]));
   const words = $('q').value.toLowerCase().split(/\s+/).filter(Boolean), format = $('format').value;
   const shown = videos.filter(v => (!format || v.format === format) &&
     words.every(w => `${name(v)} ${v.niche || ''} ${v.keywords || ''}`.toLowerCase().includes(w))).sort(SORTS[$('sort').value]);
   $('sub').textContent = shown.length === videos.length ? `${videos.length} videos, live from Supabase` : `${shown.length} of ${videos.length} videos`;
   const names = [...new Set([...Object.keys(STAGES), ...videos.map(v => v.stage)])];
-  const cols = names.map(s => [s, shown.filter(v => v.stage === s)]).filter(([, list]) => list.length || $('empties').checked);
-  $('kanban').innerHTML = cols.map(([s, list]) => `<section class="kcol" style="margin:0" aria-label="${esc(s)}"><h2 class="khead">${pill(s)}<span class="n">${list.length}</span></h2>
+  const cols = names.map(s => [s, shown.filter(v => v.stage === s)]).filter(([, list]) => list.length || $('empties').checked || dragging);
+  $('kanban').innerHTML = cols.map(([s, list]) => `<section class="kcol" data-stage="${esc(s)}" style="margin:0" aria-label="${esc(s)}"><h2 class="khead">${pill(s)}<span class="n">${list.length}</span></h2>
     <div class="klist">${list.map(card).join('') || '<div class="kempty">No videos</div>'}</div></section>`).join('')
     || `<div class="msg">${videos.length ? 'No videos match. Clear the search or change the format.' : 'No videos for this channel yet.'}</div>`;
+  document.querySelectorAll('.kcol').forEach(c => { c.querySelector('.klist').scrollTop = scroll[c.dataset.stage] || 0; });
+}
+
+// ---- moving cards ----
+let dragging = null;
+const RENDERING = 'Creation In Progress', START = 'Start Production';
+async function move(v, to) {
+  if (!v || to === v.stage) return;
+  if (to === RENDERING) return toast('A render sets this stage by itself. To start one, move the card to Start Production.');
+  if (to === START) return startRender(v);
+  const from = v.stage;
+  v.stage = to; draw();
+  try { await post('/api/videos', { channel, id: v.id, from, to }); toast(`Moved to ${to}. Saved in Supabase.`, 3000); }
+  catch (err) { v.stage = from; draw(); toast(err.message, 8000); if (err.data?.stale) load(true); }
+}
+
+// Start Production uses the Render tab's own queue: same outfits, same cost check, one render per video.
+async function startRender(v) {
+  if (v.format === 'Shorts') return toast('Shorts can\'t be rendered from here yet. Start them with Shortify in Claude Code.', 8000);
+  const d = $('render'), id = v.airtable_record_id || v.id;
+  d.innerHTML = `<h2 id="rTitle">Start this render?</h2><p>${esc(name(v))}</p><p>Loading outfits and cost…</p><div class="ract"><button class="btn btn-ghost" data-no>Cancel</button></div>`;
+  d.showModal();
+  const stop = text => { d.innerHTML = `<h2 id="rTitle">Not ready to render</h2><p>${esc(text)}</p><div class="ract"><button class="btn btn-ghost" data-no>Close</button></div>`; };
+  try {
+    const { workspaces } = await call('/api/yt?r=/state');
+    const isMortgage = w => /mortgage/i.test(`${w.name} ${w.niche || ''}`);
+    const ws = workspaces.find(w => isMortgage(w) === (channel === 'limitless-mortgages'));
+    if (!ws) return stop('YouTube Research has no workspace for this channel. Add one there first.');
+    const board = await call(`/api/yt?r=/workspaces/${ws.id}/render`);
+    if (!d.open) return;
+    if (board.store !== 'supabase') return stop('Renders are still set to read from Airtable, so this board can\'t start one. Switch renders to Supabase first.');
+    const r = board.videos.find(x => x.id === id);
+    if (r?.job && ['preparing', 'queued', 'rendering'].includes(r.job.status)) return stop('This video is already waiting to render or rendering.');
+    if (!v.has_script) return stop('This video has no script yet. Use Script it on the Ideas board in YouTube Research first.');
+    if (!r) return stop(v.stage === 'Done' ? 'This video is already done. To render it again, move it to Script Bank first.' : 'Move this video to Scripting or Script Bank first, then start the render.');
+    if (r.script_error) return stop(`The script can't be used: ${r.script_error}.`);
+    if (!board.outfits.length) return stop('There are no outfits for this channel yet. Add one in YouTube Research, Render tab.');
+    const pick = (board.outfits.find(o => o.default) || board.outfits[0]).id, ahead = board.queue.length;
+    d.innerHTML = `<h2 id="rTitle">Start this render?</h2><p>${esc(r.title)}</p>
+      <div class="outfits" role="radiogroup" aria-label="Outfit">${board.outfits.map(o => `<label>${o.image ? `<img src="${esc(o.image)}" alt="">` : ''}<span><input type="radio" name="outfit" value="${esc(o.id)}" ${o.id === pick ? 'checked' : ''}>${esc(o.name)}</span></label>`).join('')}</div>
+      <p><b>About $${r.est.cost.toFixed(2)} on Runpod</b>, plus the voice on Fish Audio if your voice plan charges for it. ${r.est.minutes} minute video, ready in about ${Math.round(r.est.clips * 10.5 + 3)} minutes${ahead ? `, after the ${ahead} ahead of it` : ''}.</p>
+      <p>You can cancel in YouTube Research, Render tab, until it starts.</p>
+      <div class="ract"><button class="btn btn-ghost" data-no>Cancel</button><button class="btn btn-primary" id="rGo">Start render ($${r.est.cost.toFixed(2)})</button></div>`;
+    $('rGo').onclick = async () => {
+      $('rGo').disabled = true;
+      try {
+        const done = await post(`/api/yt?r=/workspaces/${ws.id}/render/${id}`, { outfit_id: d.querySelector('[name=outfit]:checked').value });
+        const helper = await post('/api/yt?r=/helper/wake').catch(() => ({}));
+        d.close();
+        toast(done.existing ? 'That video is already in the render queue.' : helper.awake ? 'Render queued. Your server starts it within a minute.' : 'Render queued, but your server didn\'t answer. It will start when the server is back.', 8000);
+        load(true);
+      } catch (err) { $('rGo').disabled = false; toast(err.message, 9000); }
+    };
+  } catch (err) { stop(err.message); }
 }
 
 // ---- one video, every field ----
@@ -197,10 +281,11 @@ function script(s) {
   return `<div class="grp"><h3>Script</h3>${scenes}</div>` + group('Script settings', Object.entries(rest));
 }
 
-let opening = 0;
+let opening = 0, openId = null;
 async function open(id) {
+  openId = id;
   const mine = ++opening, d = $('detail'), v = videos.find(x => x.id === id);
-  const head = x => `<div class="dhead"><div><h2 id="dTitle">${esc(name(x) || 'No title')}</h2>${pill(x.stage)}</div><button class="x" data-close>Close</button></div>`;
+  const head = x => `<div class="dhead"><div><h2 id="dTitle">${esc(name(x) || 'No title')}</h2>${pill(x.stage)}<label class="stagepick-l">Move to <select class="stagepick" id="stagepick">${[...new Set([...Object.keys(STAGES), x.stage])].filter(s => s !== RENDERING || s === x.stage).map(s => `<option ${s === x.stage ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select></label></div><button class="x" data-close>Close</button></div>`;
   d.innerHTML = head(v) + '<div class="dbody"><p>Loading…</p></div>';
   if (!d.open) d.showModal();
   d.scrollTop = 0;
@@ -222,8 +307,52 @@ $('channels').addEventListener('click', e => {
 });
 $('q').addEventListener('input', draw);
 for (const id of ['format', 'sort', 'empties']) $(id).addEventListener('change', draw);
-$('reload').addEventListener('click', load);
+$('reload').addEventListener('click', () => load());
 $('kanban').addEventListener('click', e => { const c = e.target.closest('.kcard'); if (c) open(c.dataset.id); });
+$('kanban').addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.kcard')) { e.preventDefault(); open(e.target.dataset.id); } });
+$('kanban').addEventListener('dragstart', e => {
+  const c = e.target.closest?.('.kcard'); if (!c) return;
+  e.dataTransfer.setData('text/plain', c.dataset.id); e.dataTransfer.effectAllowed = 'move';
+  const id = c.dataset.id;
+  // show every stage as a drop target; redrawing during dragstart itself would cancel the drag
+  setTimeout(() => { dragging = id; c.classList.add('drag'); showAllStages(); });
+});
+/** Add the empty columns without touching the card being dragged. */
+function showAllStages() {
+  const have = new Set([...document.querySelectorAll('.kcol')].map(c => c.dataset.stage)), names = Object.keys(STAGES);
+  const x = $('kanban').scrollLeft, card = document.querySelector('.kcard.drag')?.closest('.kcol'), before = card?.offsetLeft;
+  names.forEach(s => {
+    if (have.has(s)) return;
+    const col = Object.assign(document.createElement('section'), { className: 'kcol', innerHTML: `<h2 class="khead">${pill(s)}<span class="n">0</span></h2><div class="klist"><div class="kempty">Drop here</div></div>` });
+    col.dataset.stage = s; col.style.margin = 0;
+    const next = [...document.querySelectorAll('.kcol')].find(c => names.indexOf(c.dataset.stage) > names.indexOf(s) || !names.includes(c.dataset.stage));
+    $('kanban').insertBefore(col, next || null);
+  });
+  if (card) $('kanban').scrollLeft = x + card.offsetLeft - before;   // keep the card under the pointer
+}
+let edge = 0;
+$('kanban').addEventListener('dragover', e => {
+  const col = e.target.closest('.kcol'), box = $('kanban').getBoundingClientRect();
+  edge = e.clientX > box.right - 70 ? 1 : e.clientX < box.left + 70 ? -1 : 0;
+  document.querySelectorAll('.kcol.over').forEach(c => c !== col && c.classList.remove('over'));
+  if (dragging && col) { e.preventDefault(); col.classList.add('over'); }
+});
+setInterval(() => { if (dragging && edge) $('kanban').scrollLeft += edge * 14; }, 16);   // slide along when held at the edge
+$('kanban').addEventListener('drop', e => {
+  const col = e.target.closest('.kcol'), v = videos.find(x => x.id === dragging);
+  if (!col || !v) return;
+  e.preventDefault(); dragging = null; edge = 0; draw(); move(v, col.dataset.stage);
+});
+document.addEventListener('dragend', () => { if (dragging) { dragging = null; edge = 0; draw(); } });
+$('render').addEventListener('click', e => { if (e.target === $('render') || e.target.closest('[data-no]')) $('render').close(); });
+$('detail').addEventListener('change', e => {
+  if (e.target.id !== 'stagepick') return;
+  const v = videos.find(x => x.id === openId); $('detail').close(); move(v, e.target.value);
+});
+// keep up with renders while one is on the board, and with changes made elsewhere when the tab comes back
+const idle = () => !document.hidden && !dragging && !$('detail').open && !$('render').open;
+setInterval(() => { if (idle() && videos.some(v => v.stage === START || v.stage === RENDERING)) load(true); }, 30000);
+document.addEventListener('visibilitychange', () => { if (idle() && videos.length) load(true); });
 $('detail').addEventListener('click', e => { if (e.target === $('detail') || e.target.closest('[data-close]')) $('detail').close(); });
 $('logoutBtn').addEventListener('click', async () => { await fetch('/api/logout', { method: 'POST' }); location.href = '/login.html'; });
 load();

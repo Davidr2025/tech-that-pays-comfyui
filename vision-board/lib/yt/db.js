@@ -68,6 +68,9 @@ const SCHEMA = [
      started_at TIMESTAMPTZ, finished_at TIMESTAMPTZ, updated_at TIMESTAMPTZ DEFAULT now())`,
   // what the Airtable record looked like before "Approve & render", put back if the render is cancelled
   `ALTER TABLE yt_render_jobs ADD COLUMN IF NOT EXISTS prev_stage TEXT, ADD COLUMN IF NOT EXISTS prev_approved BOOLEAN`,
+  // One open render per video, however it was started (skipped if old rows already break the rule)
+  `DO $$ BEGIN CREATE UNIQUE INDEX IF NOT EXISTS yt_render_jobs_one_open ON yt_render_jobs(record_id) WHERE status IN ('preparing','queued','rendering');
+     EXCEPTION WHEN unique_violation THEN NULL; END $$`,
   // AI outfit maker: previews made by the VPS helper with kie.ai, kept ones go to Airtable "Avatar Outfits"
   `CREATE TABLE IF NOT EXISTS yt_outfit_jobs(id SERIAL PRIMARY KEY, workspace_id INT NOT NULL, channel TEXT, format TEXT,
      base_outfit_id TEXT, base_image_url TEXT, prompt TEXT, model TEXT, status TEXT NOT NULL DEFAULT 'queued', result_url TEXT,

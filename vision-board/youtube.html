@@ -945,16 +945,16 @@ function ideaProduceModal(id) {
   document.getElementById('pGo').onclick = async () => {
     try { const r = await api(`/ideas/${id}/produce`, { method: 'POST', body: { format: f, stage: dest(),
         title: b.reframe.titles[+document.getElementById('pTitle').value], notes: document.getElementById('pNotes').value } });
-      closeAll(); toast(r.existing ? 'Already on your Ideas board' : dest() === 'Scripting' ? 'Added to Airtable, ready for scripting' : 'Added to your Ideas board', 5000); st.board = null; loadTab();
+      closeAll(); toast(r.existing ? 'Already on your Ideas board' : dest() === 'Scripting' ? 'Added, ready for scripting' : 'Added to your Ideas board', 5000); st.board = null; loadTab();
     } catch (e) { toast(e.message); }
   };
 }
 
-// ------------------------------------------------------------------ Ideas board (Airtable content pipeline, Stage = Ideas)
+// ------------------------------------------------------------------ Ideas board (video records at Stage = Ideas)
 // One list of every idea, whatever its source: YSM / VidIQ research, the outlier feed, or David's own. lib/yt/pipeline.js
 const SRC_CLASS = { 'YSM / VidIQ': 'ysm', 'Outlier feed': 'out', 'My idea': 'mine' };
 const destField = () => `<div class="fld"><label>Put it</label><div class="seg"><button data-d="Ideas">On the Ideas board</button><button data-d="Scripting">Straight to scripting</button></div>
-  <div class="hint">Scripting moves it into your script → render flow in Airtable.</div></div>`;
+  <div class="hint">Scripting moves it into your script → render flow.</div></div>`;
 function bindSeg(m, attr, initial) {
   let v = initial;
   const set = x => { v = x; m.querySelectorAll(`[${attr}]`).forEach(b => b.classList.toggle('on', b.getAttribute(attr) === x)); };
@@ -970,7 +970,7 @@ function boardHtml() {
   const items = d.items.filter(i => (st.boardSrc === 'all' || i.source === st.boardSrc) && (!q || `${i.title} ${i.notes} ${i.keywords}`.toLowerCase().includes(q)));
   const chips = [['all', 'All'], ['YSM / VidIQ', 'YSM / VidIQ'], ['Outlier feed', 'Outlier feed'], ['My idea', 'My ideas']]
     .map(([k, l]) => `<button class="chipbtn ${st.boardSrc === k ? 'on' : ''}" onclick="st.boardSrc='${k}';render()">${l} <b>${counts[k] || 0}</b></button>`).join('');
-  return `<div class="ihead">${ic('board')}<span>Every idea for ${esc(d.channel)}, whatever its source. <b>Script it</b> moves it to Scripting in Airtable.</span>
+  return `<div class="ihead">${ic('board')}<span>Every idea for ${esc(d.channel)}, whatever its source. <b>Script it</b> moves it to Scripting.</span>
       <span style="flex:1"></span>${d.pc_online ? `<span class="pill good" title="The Content Machine helper on your server is running: YSM jobs start within a minute">Helper running</span>` : `<span class="pill bad" title="The helper on your server isn't checking in. Tell Claude: the Content Machine helper is offline.">Helper offline</span>`}
       <button class="btn" onclick="ysmModal()">${ic('bulb')}Run YSM</button><button class="btn primary" onclick="newIdeaModal()">${ic('plus')}New idea</button></div>
     ${ysmPanel(d)}
@@ -991,7 +991,7 @@ function boardCard(i) {
     <div class="acts">${runFor(i.id) ? '' : `<button class="btn primary" onclick="scriptIt('${i.id}')" title="YSM researches this idea, writes titles, thumbnail and script into this record">${ic('file')}Script it</button>
       <button class="btn" onclick="boardStage('${i.id}', 'Scripting')" title="Move it to Scripting without running YSM">Move to Scripting</button>`}
       ${i.reference ? `<a class="btn" href="${esc(/^https?:/.test(i.reference) ? i.reference : 'https://www.youtube.com/watch?v=' + i.reference)}" target="_blank" rel="noopener">${ic('ext')}Reference</a>` : ''}
-      <span class="sp" style="flex:1"></span><a class="btn" href="${esc(i.url)}" target="_blank" rel="noopener">${ic('link')}Open in Airtable</a></div></article>`;
+      <span class="sp" style="flex:1"></span><a class="btn" href="${esc(i.url)}" target="_blank" rel="noopener">${ic('link')}Open record</a></div></article>`;
 }
 
 // ---- YSM runs (lib/yt/ysm.js): queued here, run by the always-on helper on the VPS, stages shown live
@@ -1005,7 +1005,7 @@ function ysmSteps(verb) {
   return `<div class="fld"><label>How it runs</label><ol style="margin:0;padding-left:20px;font-size:13px;line-height:1.6">
     <li>Press <b>${verb}</b> below. The job waits on this board.</li>
     <li>${st.board?.pc_online ? 'It starts within a minute on your server. Nothing to do on your PC: it can be off.' : PC_STEP}</li>
-    <li>Watch each step appear here. When it says <b>Saved to Scripting</b>, the script is in Airtable.</li></ol></div>`;
+    <li>Watch each step appear here. When it says <b>Saved to Scripting</b>, the script is on the video's card.</li></ol></div>`;
 }
 function ysmPanel(d) {
   const runs = (d.ysm || []).filter(r => ysmOpen(r) || (Date.now() - new Date(r.finished_at)) < 864e5);
@@ -1017,7 +1017,7 @@ function ysmPanel(d) {
     const head = r.title || src?.title || (r.topic ? (r.topic.length > 90 ? r.topic.slice(0, 90) + '…' : r.topic) : 'YSM picks the topic');
     const status = r.status === 'done' ? `<span class="pill good">Saved to Scripting</span>`
       : r.status === 'failed' ? `<span class="pill bad">Failed</span>` : `<div class="spin"></div><span class="note">${esc(ysmLast(r))}</span>`;
-    const link = r.record_id ? `<a class="btn" href="https://airtable.com/appvUPdAwbwUMGoCA/${esc(st.board.table || '')}${st.board.table ? '/' : ''}${esc(r.record_id)}" target="_blank" rel="noopener">${ic('link')}Open in Airtable</a>` : '';
+    const link = r.record_id ? `<a class="btn" href="${st.board.store === 'supabase' ? `/videos.html?channel=${st.board.table === 'tbl88nDLHsYQaQjzs' ? 'limitless-mortgages' : 'tech-that-pays'}&id=${esc(r.record_id)}` : `https://airtable.com/appvUPdAwbwUMGoCA/${esc(st.board.table || '')}/${esc(r.record_id)}`}" target="_blank" rel="noopener">${ic('link')}Open record</a>` : '';
     const cancel = r.status === 'queued' ? `<button class="btn" onclick="ysmCancel(${r.id})">Cancel</button>` : '';
     const steps = r.stages.length ? `<ol>${r.stages.slice(-8).map(x => `<li>${esc(x.text)}</li>`).join('')}</ol>` : '';
     return `<div class="ysm ${r.status}"><div class="row">${ic('bulb')}<b>YSM: ${esc(head)}</b>${status}${link}${cancel}</div>
@@ -1042,7 +1042,7 @@ function scriptIt(rec) {
   const i = st.board.items.find(x => x.id === rec), m = document.getElementById('modal');
   const topic = (i.title + (i.angle ? ' - ' + i.angle : '') + (i.notes ? '. Notes: ' + i.notes : '')).slice(0, 1400);
   m.innerHTML = `<h3>Script it with YSM</h3><div class="note" style="margin:-8px 0 4px">${esc(i.title)}</div>${ysmCost}
-    <div class="note" style="margin-bottom:12px">YSM fills in this same Airtable record (no duplicate) and moves it to Scripting.</div>
+    <div class="note" style="margin-bottom:12px">YSM fills in this same record (no duplicate) and moves it to Scripting.</div>
     ${ysmSteps('Script it')}
     <div class="ft"><span class="sp"></span><button class="btn" onclick="closeAll()">Cancel</button><button class="btn primary" id="sGo">${ic('file')}Script it</button></div>`;
   m.classList.add('on'); document.getElementById('scrim').classList.add('on');
@@ -1074,7 +1074,7 @@ async function boardStage(rec, stage) {
 
 // ------------------------------------------------------------------ Render tab (v1, 2026-12-22, lib/yt/render.js)
 // Scripted videos → pick an outfit → Approve & render. The VPS helper runs renders one at a time and reports each step.
-// Outfits live in Airtable "Avatar Outfits"; new ones come from the AI outfit maker (kie.ai, run on the VPS) or an upload.
+// Outfits live with the video records (lib/yt/store.js); new ones come from the AI outfit maker (kie.ai, run on the VPS) or an upload.
 const RJ_OPEN = j => j && (j.status === 'queued' || j.status === 'rendering');
 const OJ_OPEN = j => j.status === 'queued' || j.status === 'working';
 const money = v => '$' + (+v || 0).toFixed(2);
@@ -1120,7 +1120,7 @@ function renderCard(v) {
     <div class="acts">${canRender ? `<button class="btn primary" onclick="renderModal('${v.id}')">${ic('play')}${retry ? 'Try again' : 'Approve &amp; render'}</button>` : ''}
       ${j && j.status === 'queued' ? `<button class="btn" onclick="renderCancel(${j.id})">Cancel</button>` : ''}
       ${final ? `<a class="btn" href="${esc(final)}" target="_blank" rel="noopener">${ic('play')}Watch video</a>` : ''}
-      <span class="sp" style="flex:1"></span><a class="btn" href="${esc(v.url)}" target="_blank" rel="noopener">${ic('link')}Open in Airtable</a></div></div></article>`;
+      <span class="sp" style="flex:1"></span><a class="btn" href="${esc(v.url)}" target="_blank" rel="noopener">${ic('link')}Open record</a></div></div></article>`;
 }
 const d_pcOk = () => !!st.rend?.pc_online;
 
@@ -1133,7 +1133,7 @@ function outfitCard(o, opts = {}) {
     <div class="b"><b>${esc(o.name)}</b><div style="display:flex;gap:4px;flex-wrap:wrap">${badges}</div>
       <div class="acts">${o.default ? '' : `<button class="btn" onclick="outfitDefault('${o.id}')">Make default</button>`}
         <button class="btn" onclick="outfitPatch('${o.id}', {tested: ${!o.tested}})">${o.tested ? 'Untick tested' : 'Mark tested'}</button>
-        ${o.default ? '' : `<button class="btn" onclick="outfitPatch('${o.id}', {archived: true})" title="Hide it from the picker (stays in Airtable)">${ic('eyeoff')}</button>`}</div></div></div>`;
+        ${o.default ? '' : `<button class="btn" onclick="outfitPatch('${o.id}', {archived: true})" title="Hide it from the picker (it is kept)">${ic('eyeoff')}</button>`}</div></div></div>`;
 }
 
 function outfitJobCard(j) {
@@ -1168,7 +1168,7 @@ function renderModal(rec) {
       ${o && !o.tested ? `<div class="warn" style="margin-bottom:10px;background:color-mix(in srgb,#e67700 12%,transparent);border:1px solid color-mix(in srgb,#e67700 40%,transparent);border-radius:8px;padding:8px 12px;font-size:13px">This outfit hasn't been test-rendered. AI outfits can make the face or mouth drift. On a long video, a short test render first is safer.</div>` : ''}
       <div class="fld"><label>What it costs</label><div class="note">${esc(estLine(v.est))}. Charged by Runpod (${money(d.clip_cost)} per clip) plus Fish Audio for the voice. Nothing is charged until it starts.</div></div>
       <div class="fld"><label>What happens</label><ol style="margin:0;padding-left:20px;font-size:13px;line-height:1.6">
-        <li>The outfit goes on this video's Airtable record, which is ticked Approved.</li>
+        <li>The outfit goes on this video's record, which is ticked Approved.</li>
         <li>${d.pc_online ? 'Your server starts it within a minute' : 'Your server starts it once the helper is back online'}${d.queue.length ? `, after the ${d.queue.length} render${d.queue.length > 1 ? 's' : ''} ahead of it` : ''}. Your PC can be off.</li>
         <li>Each step shows on this tab. The finished video goes to Google Drive and you get the usual email.</li></ol></div>
       <div class="ft"><span class="sp"></span><button class="btn" onclick="closeAll()">Cancel</button>
