@@ -52,7 +52,8 @@ A Kanban of every video record for both channels, one column per stage. Click a 
 - **Renders:** dropping a card on **Start Production** asks for the outfit, shows the cost, and puts the video in the Render tab's queue. Both places use that one queue, and the database allows one open render per video. Shorts aren't covered.
 - **Where records live:** `lib/yt/store.js` serves the Ideas board, the Render tab and YSM from Supabase or Airtable, following the Supabase table `data_switch` (skill `render`), the same row the render on the VPS reads.
 - **Outfit photos:** Supabase table `outfits`, files in the private storage bucket `avatars`.
-- **Env vars:** `SUPABASE_URL` and `SUPABASE_SECRET_KEY`. Without them the page says Supabase isn't connected and the other pages use Airtable.
+- **Env vars:** `SUPABASE_URL` and `SUPABASE_SECRET_KEY`. Without them, this page, the Ideas board, the Render tab and the Tech That Pays page show an error; nothing falls back to Airtable.
+- **Tech That Pays page (`/tech-that-pays.html`):** stages and render cost from Supabase and the render queue; published videos and views from the YouTube data that YouTube Research scans daily.
 
 ## YouTube Research (`/youtube.html`)
 

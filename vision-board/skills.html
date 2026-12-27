@@ -56,12 +56,12 @@
     {
       trigger: '/research',
       name: 'research',
-      desc: "Combined market research and idea pipeline for Tech That Pays and Limitless Mortgage. Reads ICP files, runs VidIQ keyword research, Reddit trend checks, and Google Trends analysis to score 10 topics, then applies Patrick Dang's 5-criteria framework to pick the top 3. Uploads a report to Google Drive, creates Research + Idea records in Airtable, archives old ones to Script Bank. Replaces /intelligence and /idea."
+      desc: "Combined market research and idea pipeline for Tech That Pays and Limitless Mortgage. Reads ICP files, runs VidIQ keyword research, Reddit trend checks, and Google Trends analysis to score 10 topics, then applies Patrick Dang's 5-criteria framework to pick the top 3. Uploads a report to Google Drive, creates Research + Idea records in Supabase, archives old ones to Script Bank. Replaces /intelligence and /idea."
     },
     {
       trigger: '/intelligence or /intel',
       name: 'intelligence',
-      desc: 'Lightweight daily/weekly niche intelligence scan — 10 ranked trending topics, viral alerts, outlier performance data. Saves to Airtable. Feeds directly into /idea. Run daily for fast-moving niches, weekly for stable ones.'
+      desc: 'Lightweight daily/weekly niche intelligence scan — 10 ranked trending topics, viral alerts, outlier performance data. Saves to Supabase. Feeds directly into /idea. Run daily for fast-moving niches, weekly for stable ones.'
     },
     {
       trigger: '/idea',
@@ -81,22 +81,22 @@
     {
       trigger: 'ask for thumbnails',
       name: 'thumbnail',
-      desc: "Generates 3 thumbnail concepts per video via VidIQ's generation and scoring tools, grounded in your real headshot pulled fresh from Airtable. Finalizes the chosen concept as a 4K production asset via Kie.ai."
+      desc: "Generates 3 thumbnail concepts per video via VidIQ's generation and scoring tools, grounded in your real headshot pulled fresh from Supabase. Finalizes the chosen concept as a 4K production asset via Kie.ai."
     },
     {
       trigger: '/start-production',
       name: 'start-production',
-      desc: 'Kicks off the full automated render pipeline for a Scripting-stage video: Fish Audio TTS → RunPod pod → InfiniteTalk/ComfyUI render → ffmpeg concat → Real-ESRGAN upscale → Google Drive upload → Airtable update. ~85-90 min total, monitored via the Airtable Stage field.'
+      desc: 'Kicks off the full automated render pipeline for a Scripting-stage video: Fish Audio TTS → RunPod pod → InfiniteTalk/ComfyUI render → ffmpeg concat → Real-ESRGAN upscale → Google Drive upload → Supabase update, monitored via the video stage.'
     },
     {
       trigger: '/video-edit',
       name: 'video-edit',
-      desc: 'Pulls raw footage from Google Drive into Descript and runs the full Underlord AI edit: filler removal, silence trimming, Studio Sound, auto-captions, AI B-roll, zoom effects, brand overlay. Publishes and updates Airtable to Stage = Production.'
+      desc: 'Pulls raw footage from Google Drive into Descript and runs the full Underlord AI edit: filler removal, silence trimming, Studio Sound, auto-captions, AI B-roll, zoom effects, brand overlay. Publishes and updates Supabase to Stage = Production.'
     },
     {
       trigger: '/ysm',
       name: 'ysm',
-      desc: 'Autonomous end-to-end pipeline for Tech That Pays and Limitless Mortgage — one question (channel + format), then runs research, title, thumbnail, and full script without stopping, saving everything to Airtable ready for your approval and /start-production.'
+      desc: 'Autonomous end-to-end pipeline for Tech That Pays and Limitless Mortgage — one question (channel + format), then runs research, title, thumbnail, and full script without stopping, saving everything to Supabase ready for your approval and /start-production.'
     }
   ];
 

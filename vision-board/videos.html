@@ -260,7 +260,7 @@ const GROUPS = [
   ['Production', ['script_word_count', 'render_command', 'render_cost_usd', 'airtable_record_id', 'updated_at']],
 ];
 const LABEL = { is_test: 'Test video', cta_offer: 'CTA offer', final_video_url: 'Finished video', youtube_url: 'YouTube', reel_url: 'Reel', script_doc_url: 'Script document', graphics_url: 'Graphics',
-  ab_test_suggestion: 'A/B test suggestion', vidiq_title_score: 'VidIQ title score', render_cost_usd: 'Render cost (USD)', airtable_record_id: 'Airtable record', updated_at: 'Last changed' };
+  ab_test_suggestion: 'A/B test suggestion', vidiq_title_score: 'VidIQ title score', render_cost_usd: 'Render cost (USD)', airtable_record_id: 'Old Airtable id', updated_at: 'Last changed' };
 const label = k => LABEL[k] || (k[0].toUpperCase() + k.slice(1)).replace(/_/g, ' ');
 const link = s => esc(s).replace(/https?:\/\/(?:(?!&quot;|&lt;|&gt;|&#39;)[^\s)])+/g, u => `<a href="${u}" target="_blank" rel="noopener noreferrer">${u}</a>`);
 const show = (k, v) => k === 'date_added' ? esc(day(v)) : k === 'updated_at' ? esc(new Date(v).toLocaleString())
@@ -294,7 +294,7 @@ async function open(id) {
     if (mine !== opening) return;
     const known = new Set([...GROUPS.flatMap(g => g[1]), 'id', 'video_title', 'stage', 'script_json', 'research_extra', 'created_at']);
     d.innerHTML = head(r) + '<div class="dbody">' + GROUPS.map(([t, keys]) => group(t, keys.map(k => [k, r[k]]))).join('') + script(r.script_json)
-      + group('Other Airtable fields', Object.entries(r.research_extra || {}).map(([k, x]) => ['', x, k]))
+      + group('Other fields', Object.entries(r.research_extra || {}).map(([k, x]) => ['', x, k]))
       + group('More', Object.entries(r).filter(([k]) => !known.has(k))) + '</div>';
   } catch (err) {
     if (mine === opening) d.querySelector('.dbody').innerHTML = `<p>${esc(err.message)}</p>`;

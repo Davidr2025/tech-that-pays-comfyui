@@ -1,7 +1,7 @@
-// YSM from the dashboard (v1, 2026-12-21). David's YSM skill (research → titles → thumbnail → script → Airtable)
+// YSM from the dashboard (v1, 2026-12-21). David's YSM skill (research → titles → thumbnail → script → saved video)
 // runs in Claude Code on his PC, on his Claude subscription, through the same helper as the idea breakdowns.
 //   - "Run YSM" on the Ideas board: YSM picks the topic itself.
-//   - "Script it" on an idea: YSM runs on that idea and fills in that same Airtable record (no duplicate).
+//   - "Script it" on an idea: YSM runs on that idea and fills in that same video record (no duplicate).
 // The page queues a row here; content_machine.py (watch / get-ideas) claims it, posts each stage as YSM works,
 // and reports the record it saved. Nothing here calls Claude or VidIQ.
 // With the switch on Supabase, YSM saves nothing itself: the helper gets the recent videos and the thumbnail face with
