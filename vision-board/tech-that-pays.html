@@ -26,6 +26,7 @@
     <ul class="navlinks">
       <li><a href="/board.html">← Vision Board</a></li>
       <li><a href="/mississauga-insider.html">🏙️ Mississauga Insider</a></li>
+      <li><a href="/videos.html">🗂️ Video Pipeline</a></li>
       <li><a href="/youtube.html">📈 YouTube Research</a></li>
     </ul>
     <div class="sidebar-footer">
@@ -39,7 +40,7 @@
       <div class="topbar-top">
         <div>
           <h1>Tech That Pays — production pipeline</h1>
-          <div class="date">Live from the LSFG Video Pipeline Airtable — nothing here is estimated.</div>
+          <div class="date">Your video records, render costs and YouTube numbers.</div>
         </div>
       </div>
     </div>
@@ -55,60 +56,62 @@
     </section>
 
     <section id="ktp-published">
-      <div class="section-head"><div><h2>Recently published</h2></div></div>
+      <div class="section-head"><div><h2>Recently published</h2><div class="section-desc" id="ytNote"></div></div></div>
       <div id="publishedList"></div>
     </section>
   </main>
 </div>
 
 <script>
-  function money(n){ return new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:2}).format(n||0); }
+  const STAGES = ['Research', 'Ideas', 'Title', 'Thumbnail', 'Scripting', 'Script Bank', 'Start Production', 'Production', 'Creation In Progress', 'Render Failed', 'Editing', 'Done', 'Live', 'Tracking'];
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+  const money = n => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(n || 0);
+  const num = n => Number(n || 0).toLocaleString('en-US');
+  const day = d => new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  const kpi = (title, value, note, on = true) => `
+      <div class="pcard status-${on ? 'active' : 'on-hold'}">
+        <div class="pcard-top"><h3>${title}</h3></div>
+        <div class="fin-block"><div class="n" style="font-size:26px">${value}</div><div class="l">${note}</div></div>
+      </div>`;
 
   async function load() {
     const res = await fetch('/api/ceo-tech-that-pays');
     if (res.status === 401) { window.location.href = '/login.html'; return; }
-    const d = await res.json();
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(d.error || `the server answered ${res.status}`);
+    const yt = d.youtube, ready = yt.linked && yt.scanned;
+    const why = yt.error || (yt.linked === false ? 'Link your channel in YouTube Research' : 'Waiting for the first channel scan');
 
-    document.getElementById('kpiGrid').innerHTML = `
-      <div class="pcard status-active">
-        <div class="pcard-top"><h3>Videos in pipeline</h3></div>
-        <div class="fin-block"><div class="n" style="font-size:26px">${d.total}</div><div class="l">total tracked</div></div>
-      </div>
-      <div class="pcard status-${d.published ? 'active' : 'on-hold'}">
-        <div class="pcard-top"><h3>Published</h3></div>
-        <div class="fin-block"><div class="n" style="font-size:26px">${d.published}</div><div class="l">live on YouTube</div></div>
-      </div>
-      <div class="pcard status-active">
-        <div class="pcard-top"><h3>Actual spend</h3></div>
-        <div class="fin-block"><div class="n" style="font-size:26px">${money(d.actualSpend)}</div><div class="l">vs ${money(d.estimatedSpend)} estimated</div></div>
-      </div>
-      <div class="pcard status-${d.totalLeads ? 'active' : 'on-hold'}">
-        <div class="pcard-top"><h3>Leads generated</h3></div>
-        <div class="fin-block"><div class="n" style="font-size:26px">${d.totalLeads}</div><div class="l">attributed to videos</div></div>
-      </div>
-    `;
+    $('kpiGrid').innerHTML = kpi('Videos in pipeline', num(d.total), 'on the Video Pipeline board')
+      + kpi('Published', ready ? num(yt.published) : '–', ready ? 'live on YouTube, Shorts included' : esc(why), ready && yt.published)
+      + kpi('YouTube views', ready ? num(yt.views) : '–', ready ? 'all videos, all time' : esc(why), ready && yt.views)
+      + kpi('Render spend', money(d.spent), 'recorded Runpod cost so far', d.spent)
+      + kpi('Waiting to render', money(d.waiting.cost), `estimated Runpod cost of ${num(d.waiting.videos)} video${d.waiting.videos === 1 ? '' : 's'} with a script`, d.waiting.videos);
 
-    const entries = Object.entries(d.byStatus).sort((a, b) => b[1] - a[1]);
+    const order = s => STAGES.includes(s) ? STAGES.indexOf(s) : 99;
+    const entries = Object.entries(d.byStage).sort((a, b) => order(a[0]) - order(b[0]));
     const max = Math.max(...entries.map(([, n]) => n), 1);
-    document.getElementById('statusBars').innerHTML = entries.length
-      ? entries.map(([status, n]) => `
+    $('statusBars').innerHTML = entries.length
+      ? entries.map(([stage, n]) => `
         <div class="bar-row">
-          <div class="bar-label">${status}</div>
+          <div class="bar-label">${esc(stage)}</div>
           <div class="bar-track"><div class="bar-fill" style="width:${Math.max((n / max) * 100, 4)}%"></div></div>
           <div class="bar-value">${n}</div>
         </div>`).join('')
-      : '<div class="empty">No videos tracked yet.</div>';
+      : '<div class="empty">No videos yet.</div>';
 
-    document.getElementById('publishedList').innerHTML = d.recentlyPublished.length
-      ? d.recentlyPublished.map(v => `
+    $('ytNote').textContent = ready ? `From YouTube${yt.handle ? `, ${yt.handle}` : ''}. Last updated ${day(yt.scanned_at)}.` : '';
+    $('publishedList').innerHTML = !ready ? `<div class="empty">${esc(why)}.</div>`
+      : yt.recent.length ? yt.recent.map(v => `
           <div class="frow">
             <div class="frow-main">
-              <h4>${v.title}</h4>
-              <p>${new Date(v.publishedAt).toLocaleDateString()} · ${v.views || 0} views (7-day)</p>
+              <h4>${esc(v.title)}</h4>
+              <p>${day(v.published_at)}${v.short ? ' · Short' : ''} · ${v.views == null ? 'views hidden' : `${num(v.views)} view${v.views === 1 ? '' : 's'}`}${v.week == null ? '' : ` · ${num(v.week)} in the last 7 days`}</p>
             </div>
-            ${v.url ? `<a class="btn btn-ghost btn-sm" href="${v.url}" target="_blank" rel="noopener">Watch ↗</a>` : ''}
+            <a class="btn btn-ghost btn-sm" href="https://www.youtube.com/watch?v=${esc(v.id)}" target="_blank" rel="noopener">Watch ↗</a>
           </div>`).join('')
-      : `<div class="empty">Nothing published yet — ${d.total} video(s) are still in research/production. That's expected this early; this section fills in as soon as the first one goes live.</div>`;
+      : '<div class="empty">Nothing published on this channel yet.</div>';
   }
 
   document.getElementById('logoutBtn').addEventListener('click', async () => {
@@ -117,7 +120,7 @@
   });
 
   load().catch(err => {
-    document.getElementById('kpiGrid').innerHTML = `<div class="empty">Couldn't load pipeline data: ${err.message}</div>`;
+    document.getElementById('kpiGrid').innerHTML = `<div class="empty">Couldn't load this page: ${esc(err.message)}</div>`;
   });
 </script>
 </body>

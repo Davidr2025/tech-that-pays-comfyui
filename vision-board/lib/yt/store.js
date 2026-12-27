@@ -20,7 +20,8 @@ export const idFilter = id => ({ [UUID.test(id) ? "id" : "airtable_record_id"]: 
 
 export async function storeFor(tableId) {
   if (!VIDEO_TABLES[tableId]) throw new Error("Unknown video table");
-  if (!supabaseReady()) return airtableStore(tableId);
+  // No quiet fallback to Airtable: that would split new records between two places without anyone noticing.
+  if (!supabaseReady()) throw new Error("Supabase isn't connected. Add SUPABASE_URL and SUPABASE_SECRET_KEY in Vercel, then redeploy.");
   // If the switch can't be read this fails loudly: guessing could save to the wrong place.
   const [row] = await sb("GET", "/rest/v1/data_switch", { query: { skill: "eq.render", channel: `eq.${VIDEO_TABLES[tableId].slug}`, select: "mode" } });
   return row?.mode === "supabase" ? supabaseStore(tableId) : airtableStore(tableId);

@@ -365,7 +365,7 @@ async function ideaOr404(iid) {
 }
 
 /** Send an idea to the production queue; the reframe goes into the notes for the content-machine script skill. */
-/** "Add to ideas" on an outlier card: create its record on the Airtable Ideas board (or straight in Scripting). */
+/** "Add to ideas" on an outlier card: create its record on the Ideas board (or straight in Scripting). */
 async function ideaProduce(iid, b) {
   const idea = await ideaOr404(iid);
   if (idea.airtable_id) return { existing: true, airtable_id: idea.airtable_id };
@@ -382,7 +382,7 @@ async function ideaProduce(iid, b) {
   return r;
 }
 
-// Ideas board: the Airtable Ideas stage for this workspace's channel, from every source.
+// Ideas board: the Ideas stage for this workspace's channel, from every source.
 async function boardList(id) {
   const [board, runs, st] = await Promise.all([listIdeas(await wsOr404(id)), listYsm(id), feedStatus(id)]);
   return { ...board, ysm: runs, pc_online: st.pc_online };
