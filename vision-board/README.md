@@ -44,6 +44,13 @@ source for them yet. Tell me what each one's real data lives in (a CRM? a
 spreadsheet? another Airtable base?) and that's a quick follow-up, the same
 way Mississauga Insider and Tech That Pays were built.
 
+## Video Pipeline (`/videos.html`)
+
+A read-only Kanban of every video record for both channels, one column per stage. Click a card for every field and the full script.
+
+- **Data:** Supabase tables `tech_that_pays_videos` and `limitless_mortgages_videos`, through `api/videos.js` (signed-in cookie only, GET only).
+- **Env vars:** `SUPABASE_URL` and `SUPABASE_SECRET_KEY`. Without them the page says Supabase isn't connected.
+
 ## YouTube Research (`/youtube.html`)
 
 Velio-style outlier research for each of David's YouTube channels: about-to-explode and proven-outlier
