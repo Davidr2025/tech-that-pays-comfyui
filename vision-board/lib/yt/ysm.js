@@ -4,8 +4,16 @@
 //   - "Script it" on an idea: YSM runs on that idea and fills in that same Airtable record (no duplicate).
 // The page queues a row here; content_machine.py (watch / get-ideas) claims it, posts each stage as YSM works,
 // and reports the record it saved. Nothing here calls Claude or VidIQ.
+// With the switch on Supabase, YSM saves nothing itself: the helper gets the recent videos and the thumbnail face with
+// the job, sends the finished fields back, and ysmDone checks and saves them.
 import { q, one } from "./db.js";
 import { channelFor } from "./pipeline.js";
+import { storeFor, isRecordId } from "./store.js";
+import { countClips } from "./render.js";
+
+const YSM_FIELDS = ["Video Title", "Script JSON", "Keywords", "Topic Notes", "Source Links", "Thumbnail Concept 1", "Thumbnail Expression",
+  "Title Option 2", "Title Option 3", "VidIQ Title Score", "Idea Score", "Niche", "Demand Score", "Supply Score", "Velocity Score", "Opportunity Score"];
+const NUMBERS = new Set(YSM_FIELDS.filter(f => f.endsWith("Score")));
 
 const STALE_MIN = 60;          // a run the PC claimed but never finished goes back in the queue after this
 const MAX_STAGES = 40;
@@ -17,7 +25,7 @@ const pub = r => r && ({ id: r.id, workspace_id: r.workspace_id, topic: r.topic,
 /** Queue a run. `topic` empty = YSM finds the best opportunity. `source_rec` = the Ideas record to fill in. */
 export async function queueYsm(ws, { topic = "", source_rec = null } = {}) {
   topic = String(topic || "").trim().slice(0, 1500);
-  if (source_rec && !/^rec[A-Za-z0-9]{14}$/.test(source_rec)) return { error: "Bad record id", status: 400 };
+  if (source_rec && !isRecordId(source_rec)) return { error: "Bad record id", status: 400 };
   if (source_rec && !topic) return { error: "Script it needs the idea's title", status: 400 };
   if (source_rec) {
     const open = await one(`SELECT * FROM yt_ysm_runs WHERE source_rec=$1 AND status IN ('queued','working')`, [source_rec]);
@@ -52,7 +60,10 @@ export async function nextYsm() {
   const ws = await one(`SELECT id, name, niche FROM yt_workspaces WHERE id=$1`, [r.workspace_id]);
   const ch = channelFor(ws);
   const mortgage = ch.table === "tbl88nDLHsYQaQjzs";
-  return { run: { ...pub(r), workspace: ws, channel: ch.label, table: ch.table, ysm_option: mortgage ? 3 : 1 } };
+  const run = { ...pub(r), workspace: ws, channel: ch.label, table: ch.table, ysm_option: mortgage ? 3 : 1 };
+  const store = await storeFor(ch.table);
+  if (store.kind === "supabase") Object.assign(run, { save_via: "dashboard", history: await store.recent(30), face_url: await store.thumbnailFace() });
+  return { run };
 }
 
 /** One progress line from the PC ("Scoring titles in VidIQ"). */
@@ -67,9 +78,39 @@ export async function ysmProgress(id, text) {
   return r ? { ok: true } : { error: "Run not in progress", status: 409 };
 }
 
-/** The PC reports the result: {record_id, title} or {error}. */
+/** Check what YSM wrote and save it: on the idea it was started from, or as a new video. Returns {id, title} or {error}. */
+async function saveYsm(run, given) {
+  const fields = {};
+  for (const name of YSM_FIELDS) {
+    const v = given[name];
+    if (v === undefined || v === null || v === "") continue;
+    if (name === "Script JSON") fields[name] = typeof v === "string" ? v : JSON.stringify(v);
+    else if (NUMBERS.has(name)) { if (Number.isFinite(Number(v))) fields[name] = Number(v); }
+    else fields[name] = Array.isArray(v) ? v.join("\n") : String(v).slice(0, 20000);
+  }
+  if (!fields["Video Title"]) return { error: "YSM finished without a title, so nothing was saved" };
+  const est = countClips(fields["Script JSON"]);
+  if (est.error) return { error: `YSM's script can't be used (${est.error}), so nothing was saved` };
+  const ws = await one(`SELECT id, name, niche FROM yt_workspaces WHERE id=$1`, [run.workspace_id]);
+  const store = await storeFor(channelFor(ws).table);
+  Object.assign(fields, { Stage: "Scripting", Approved: false });
+  const rec = run.source_rec ? await store.patch(run.source_rec, fields)
+    : await store.create({ ...fields, "Idea Source": "YSM / VidIQ", "Planned Format": "Long",
+        "Date Added": new Intl.DateTimeFormat("en-CA", { timeZone: "America/Toronto" }).format(new Date()) });
+  await store.patch(rec.id, { "Render Command": `start render ${rec.id}` });
+  return { id: rec.id, title: fields["Video Title"] };
+}
+
+/** The PC reports the result: {fields} to save here, {record_id, title} already saved in Airtable, or {error}. */
 export async function ysmDone(id, b) {
-  const rec = /^rec[A-Za-z0-9]{14}$/.test(b.record_id || "") ? b.record_id : null;
+  if (b.fields && !b.error) {
+    const run = await one(`SELECT * FROM yt_ysm_runs WHERE id=$1`, [id]);
+    if (!run) return { error: "Run not found", status: 404 };
+    if (run.status === "done") return { ok: true, run: pub(run) };   // sent twice: save once
+    const saved = await saveYsm(run, b.fields);
+    b = saved.error ? { error: saved.error } : { record_id: saved.id, title: saved.title };
+  }
+  const rec = isRecordId(b.record_id) ? b.record_id : null;
   const ok = !b.error && rec;
   const r = await one(`UPDATE yt_ysm_runs SET status=$1, record_id=$2, title=$3, error=$4, finished_at=now(), updated_at=now()
       WHERE id=$5 RETURNING *`,

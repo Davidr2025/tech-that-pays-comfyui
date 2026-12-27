@@ -5,15 +5,14 @@
 //     (Fish Audio refuses parallel work), and posts progress back.
 //   - Outfit images are made by the same helper with kie.ai (Nano Banana edit or GPT Image 2). The kie.ai key lives
 //     only on the VPS, never here.
-// How the outfit reaches the render: the chosen outfit's image is written to the video record's `reference_image`,
-// which produce_video.py already prefers over the channel's Project avatar. No change to the render code.
-import { airtableFetch } from "../airtable.js";
+// How the outfit reaches the render: it is put on the video record (Supabase: render_image_path, Airtable:
+// `reference_image`), which produce_video.py prefers over the channel's avatar.
+// Records and outfits are read and saved through store.js, which follows the Airtable/Supabase switch.
+// The Video Pipeline board (videos.html) starts renders through queueRender too, so there is one queue and one check.
 import { q, one } from "./db.js";
 import { channelFor } from "./pipeline.js";
+import { storeFor, isRecordId } from "./store.js";
 
-const BASE = "appvUPdAwbwUMGoCA";
-const OUTFITS = "tbl4qVUfu4LDbismi";            // Avatar Outfits
-const OUTFIT_IMAGE_FIELD = "fldWcB8vOtHX7msb2";  // Avatar Outfits.Image (for direct uploads)
 const LONG_FORMAT = "16:9";                      // the Render tab covers the two long-form tables for now
 const CHANNEL_NAME = { tblLeJUl8iwpcpDXq: "Tech That Pays", tbl88nDLHsYQaQjzs: "Limitless Mortgages" };
 const RENDER_STAGES = ["Scripting", "Script Bank", "Start Production", "Creation In Progress", "Render Failed", "Done"];
@@ -25,8 +24,7 @@ const RENDER_STALE_H = 3;        // a render with no word from the helper for th
 const OUTFIT_STALE_MIN = 10;     // an outfit job the helper claimed but never finished goes back in the queue
 const MODELS = { nano: "Nano Banana", gpt: "GPT Image 2" };
 
-const at = (path, opts) => (globalThis.__pipelineFetch || airtableFetch)(`https://api.airtable.com/v0/${BASE}/${path}`, opts);
-const isRec = s => /^rec[A-Za-z0-9]{14}$/.test(s || "");
+const wsStore = ws => storeFor(channelFor(ws).table);
 const seen = () => q(`INSERT INTO yt_feed_pc(id, seen_at) VALUES(1, now()) ON CONFLICT(id) DO UPDATE SET seen_at=now()`);
 
 // ------------------------------------------------------------------ script → clips (mirrors produce_video.py)
@@ -52,64 +50,38 @@ export function countClips(scriptJson) {
   return { clips, words, minutes: Math.round(words / 150 * 10) / 10, cost: Math.round(clips * CLIP_COST * 100) / 100 };
 }
 
-// ------------------------------------------------------------------ outfits (Airtable "Avatar Outfits")
-const toOutfit = r => {
-  const f = r.fields || {}, img = (f.Image || [])[0];
-  return { id: r.id, name: f.Name || "(unnamed)", channel: f.Channel || "", format: f.Format || "", default: !!f.Default,
-    made_with: f["Made With"] || "", prompt: f.Prompt || "", tested: !!f["Test Rendered"],
-    image: img ? (img.thumbnails?.large?.url || img.url) : null, image_full: img?.url || null };
-};
-
-export async function listOutfits(channel, format = LONG_FORMAT) {
-  const formula = encodeURIComponent(`AND({Channel}='${channel}',{Format}='${format}',NOT({Archived}))`);
-  const page = await at(`${OUTFITS}?pageSize=100&filterByFormula=${formula}`);
-  return page.records.map(toOutfit).sort((a, b) => (b.default - a.default) || a.name.localeCompare(b.name));
-}
-
-async function getOutfit(id) {
-  if (!isRec(id)) return null;
-  try { return toOutfit(await at(`${OUTFITS}/${id}`)); } catch { return null; }
-}
+// ------------------------------------------------------------------ outfits
+const sortOutfits = list => list.sort((a, b) => (b.default - a.default) || a.name.localeCompare(b.name));
+const NO_OUTFIT = { error: "Outfit not found for this channel", status: 404 };
 
 /** One default per channel + format. */
 export async function setDefaultOutfit(ws, id) {
-  const o = await getOutfit(id), channel = CHANNEL_NAME[channelFor(ws).table];
-  if (!o || o.channel !== channel) return { error: "Outfit not found for this channel", status: 404 };
-  const others = (await listOutfits(channel, o.format)).filter(x => x.default && x.id !== id);
-  const records = [{ id, fields: { Default: true } }, ...others.map(x => ({ id: x.id, fields: { Default: false } }))];
-  await at(OUTFITS, { method: "PATCH", body: JSON.stringify({ records: records.slice(0, 10) }) });
+  const store = await wsStore(ws), o = await store.outfit(id);
+  if (!o) return NO_OUTFIT;
+  await store.setDefaultOutfit(o);
   return { ok: true };
 }
 
 export async function updateOutfit(ws, id, b) {
-  const o = await getOutfit(id);
-  if (!o || o.channel !== CHANNEL_NAME[channelFor(ws).table]) return { error: "Outfit not found for this channel", status: 404 };
-  const fields = {};
-  if (typeof b.name === "string" && b.name.trim()) fields.Name = b.name.trim().slice(0, 100);
-  if (typeof b.tested === "boolean") fields["Test Rendered"] = b.tested;
-  if (b.archived === true) { if (o.default) return { error: "Pick another default before hiding this one", status: 409 }; fields.Archived = true; }
-  if (!Object.keys(fields).length) return { error: "Nothing to change", status: 400 };
-  return { ok: true, outfit: toOutfit(await at(`${OUTFITS}/${id}`, { method: "PATCH", body: JSON.stringify({ fields }) })) };
+  const store = await wsStore(ws), o = await store.outfit(id);
+  if (!o) return NO_OUTFIT;
+  const change = {};
+  if (typeof b.name === "string" && b.name.trim()) change.name = b.name.trim().slice(0, 100);
+  if (typeof b.tested === "boolean") change.tested = b.tested;
+  if (b.archived === true) { if (o.default) return { error: "Pick another default before hiding this one", status: 409 }; change.archived = true; }
+  if (!Object.keys(change).length) return { error: "Nothing to change", status: 400 };
+  return { ok: true, outfit: await store.updateOutfit(id, change) };
 }
 
-/** A photo David uploads (already resized in the browser): create the record, then attach the bytes. */
+/** A photo David uploads (already resized in the browser). */
 export async function uploadOutfit(ws, b) {
-  const channel = CHANNEL_NAME[channelFor(ws).table];
   const type = /^image\/(png|jpeg|webp)$/.test(b.content_type || "") ? b.content_type : null;
   const data = String(b.data_b64 || "").replace(/^data:[^,]+,/, "");
   if (!type || !data) return { error: "Send a PNG, JPEG or WebP image", status: 400 };
   if (data.length > 4_500_000) return { error: "That image is too big. Use one under 3 MB.", status: 413 };
-  const rec = await at(OUTFITS, { method: "POST", body: JSON.stringify({ fields: {
-    Name: String(b.name || "Uploaded outfit").trim().slice(0, 100), Channel: channel, Format: LONG_FORMAT, "Made With": "Upload" } }) });
-  const pat = process.env.AIRTABLE_PAT;
-  const res = await (globalThis.__uploadFetch || fetch)(`https://content.airtable.com/v0/${BASE}/${rec.id}/${OUTFIT_IMAGE_FIELD}/uploadAttachment`, {
-    method: "POST", headers: { Authorization: `Bearer ${pat}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ contentType: type, file: data, filename: String(b.filename || "outfit").slice(0, 80) }) });
-  if (!res.ok) {
-    await at(`${OUTFITS}/${rec.id}`, { method: "DELETE" }).catch(() => {});
-    return { error: `Airtable didn't take the image (${res.status})`, status: 502 };
-  }
-  return { ok: true, outfit: await getOutfit(rec.id) };
+  const store = await wsStore(ws);
+  return { ok: true, outfit: await store.addOutfit({ name: String(b.name || "Uploaded outfit").trim().slice(0, 100), format: LONG_FORMAT, made_with: "Upload" },
+    { type, bytes: Uint8Array.from(atob(data), c => c.charCodeAt(0)) }) };
 }
 
 // ------------------------------------------------------------------ AI outfit maker (kie.ai, run by the VPS helper)
@@ -130,9 +102,9 @@ export async function makeOutfit(ws, b) {
   const desc = String(b.prompt || "").trim().slice(0, 400);
   if (desc.length < 3) return { error: "Describe the outfit, e.g. navy suit with a white open-collar shirt", status: 400 };
   const model = MODELS[b.model] ? b.model : "nano";
-  const base = await getOutfit(b.base_outfit_id);
+  const base = await (await wsStore(ws)).outfit(b.base_outfit_id);
   const channel = CHANNEL_NAME[channelFor(ws).table];
-  if (!base || base.channel !== channel || !base.image_full) return { error: "Pick the outfit photo to start from", status: 400 };
+  if (!base || !base.image_full) return { error: "Pick the outfit photo to start from", status: 400 };
   const open = await one(`SELECT count(*)::int AS n FROM yt_outfit_jobs WHERE workspace_id=$1 AND status IN ('queued','working')`, [ws.id]);
   if (open.n >= 4) return { error: "Four outfits are already being made. Wait for those first.", status: 429 };
   const r = await one(`INSERT INTO yt_outfit_jobs(workspace_id, channel, format, base_outfit_id, base_image_url, prompt, model)
@@ -146,16 +118,18 @@ export async function listOutfitJobs(wsId) {
   return rows.map(pubJob);
 }
 
-/** Keep a finished preview: save it to the outfit library (Airtable copies the image from kie.ai's link). */
+/** Keep a finished preview: save it to the outfit library (copied from kie.ai's link, which expires). */
 export async function keepOutfit(ws, id, b) {
   const j = await one(`SELECT * FROM yt_outfit_jobs WHERE id=$1 AND workspace_id=$2`, [id, ws.id]);
   if (!j || j.status !== "done" || !j.result_url) return { error: "That preview isn't ready", status: 409 };
   const name = String(b.name || j.prompt).trim().slice(0, 100);
-  const rec = await at(OUTFITS, { method: "POST", body: JSON.stringify({ typecast: true, fields: {
-    Name: name, Channel: j.channel, Format: j.format, "Made With": MODELS[j.model], Prompt: j.prompt,
-    Image: [{ url: j.result_url, filename: `${name.replace(/[^\w -]/g, "").slice(0, 40) || "outfit"}.png` }] } }) });
-  await q(`UPDATE yt_outfit_jobs SET status='kept', airtable_id=$1, updated_at=now() WHERE id=$2`, [rec.id, id]);
-  return { ok: true, outfit: toOutfit(rec) };
+  const img = await fetch(j.result_url);
+  if (!img.ok) return { error: "kie.ai no longer has that preview. Make it again.", status: 502 };
+  const type = (img.headers.get("content-type") || "").split(";")[0];
+  const outfit = await (await wsStore(ws)).addOutfit({ name, format: j.format, made_with: MODELS[j.model], prompt: j.prompt },
+    { type: /^image\/(png|jpeg|webp)$/.test(type) ? type : "image/png", bytes: new Uint8Array(await img.arrayBuffer()) });
+  await q(`UPDATE yt_outfit_jobs SET status='kept', airtable_id=$1, updated_at=now() WHERE id=$2`, [outfit.id, id]);
+  return { ok: true, outfit };
 }
 
 export async function discardOutfit(ws, id) {
@@ -187,60 +161,66 @@ const pubRender = r => r && ({ id: r.id, record_id: r.record_id, title: r.title,
   outfit_name: r.outfit_name, stages: r.stages || [], clips_total: r.clips_total, clips_done: r.clips_done, cost: r.cost,
   drive_url: r.drive_url, error: r.error, requested_at: r.requested_at, started_at: r.started_at, finished_at: r.finished_at });
 
-function toVideo(r, table) {
+function toVideo(r, store) {
   const f = r.fields || {}, est = countClips(f["Script JSON"]);
   return { id: r.id, title: f["Video Title"] || "(untitled)", stage: f.Stage || "", approved: !!f.Approved, date: f["Date Added"] || "",
     has_script: !!f["Script JSON"], est: est.error ? null : est, script_error: f["Script JSON"] ? est.error || null : "No script yet",
     final_url: f["Final Video URL"] || null, thumb: f["Final Thumbnail URL"] || f["Thumbnail Concept 1"] || null,
     cost: f["Render Cost USD"] ?? null, image: (f.reference_image || [])[0]?.thumbnails?.large?.url || null,
-    url: `https://airtable.com/${BASE}/${table}/${r.id}` };
+    image_path: r.image_path || null, url: store.url(r.id) };
 }
 
 /** Everything the Render tab shows for this workspace's channel. */
 export async function renderBoard(ws) {
   const ch = channelFor(ws), channel = CHANNEL_NAME[ch.table];
-  const formula = encodeURIComponent(`OR(${RENDER_STAGES.map(s => `{Stage}='${s}'`).join(",")})`);
-  const fields = FIELDS.map(f => `fields[]=${encodeURIComponent(f)}`).join("&");
-  let recs = [], offset;
-  do {
-    const page = await at(`${ch.table}?pageSize=100&filterByFormula=${formula}&${fields}${offset ? `&offset=${offset}` : ""}`);
-    recs = recs.concat(page.records); offset = page.offset;
-  } while (offset && recs.length < 400);
-  const [jobs, outfits, outfitJobs] = await Promise.all([
+  const store = await storeFor(ch.table);
+  const [recs, jobs, outfits, outfitJobs] = await Promise.all([
+    store.list(RENDER_STAGES, FIELDS),
     q(`SELECT * FROM yt_render_jobs WHERE workspace_id=$1 AND (status IN ('queued','rendering') OR finished_at > now() - interval '7 days')
         ORDER BY id DESC LIMIT 40`, [ws.id]),
-    listOutfits(channel), listOutfitJobs(ws.id)]);
+    store.outfits(LONG_FORMAT).then(sortOutfits), listOutfitJobs(ws.id)]);
   const jobFor = new Map();
   for (const j of jobs) if (!jobFor.has(j.record_id)) jobFor.set(j.record_id, pubRender(j));
   // "Done" videos only while they're recent renders from here; older finished ones live in Editing/Airtable
-  const videos = recs.map(r => ({ ...toVideo(r, ch.table), job: jobFor.get(r.id) || null }))
+  const photo = new Map(outfits.map(o => [o.image_path, o.image]));
+  const videos = recs.map(r => ({ ...toVideo(r, store), job: jobFor.get(r.id) || null }))
+    .map(({ image_path, ...v }) => ({ ...v, image: v.image || (image_path && photo.get(image_path)) || null }))
     .filter(v => v.stage !== "Done" || v.job)
     .sort((a, b) => (b.date || "").localeCompare(a.date || ""));
-  return { channel, table: ch.table, format: LONG_FORMAT, clip_cost: CLIP_COST, videos, outfits, outfit_jobs: outfitJobs,
+  return { channel, table: ch.table, store: store.kind, format: LONG_FORMAT, clip_cost: CLIP_COST, videos, outfits, outfit_jobs: outfitJobs,
     queue: jobs.filter(j => ["queued", "rendering"].includes(j.status)).map(pubRender) };
 }
 
 /** Approve & render: put the outfit on the record, tick Approved, queue the job. The VPS starts it. */
 export async function queueRender(ws, recId, b) {
-  if (!isRec(recId)) return { error: "Bad record id", status: 400 };
-  const ch = channelFor(ws), channel = CHANNEL_NAME[ch.table];
-  const open = await one(`SELECT * FROM yt_render_jobs WHERE record_id=$1 AND status IN ('queued','rendering')`, [recId]);
+  if (!isRecordId(recId)) return { error: "Bad record id", status: 400 };
+  const ch = channelFor(ws), store = await storeFor(ch.table);
+  await q(`UPDATE yt_render_jobs SET status='failed', finished_at=now(), error='It was never started' WHERE status='preparing' AND updated_at < now() - interval '2 minutes'`);
+  const open = await one(`SELECT * FROM yt_render_jobs WHERE record_id=$1 AND status IN ('preparing','queued','rendering')`, [recId]);
   if (open) return { existing: true, job: pubRender(open) };
-  const rec = await at(`${ch.table}/${recId}`);
+  const rec = await store.get(recId);
   const f = rec.fields || {};
   const prev = { stage: f.Stage || null, approved: !!f.Approved };   // read before the PATCH below changes them
   if (f.Stage === "Creation In Progress") return { error: "This video is already rendering", status: 409 };
   const est = countClips(f["Script JSON"]);
   if (est.error) return { error: `Can't render yet: ${est.error}`, status: 400 };
-  const outfit = await getOutfit(b.outfit_id);
-  if (!outfit || outfit.channel !== channel || outfit.format !== LONG_FORMAT || !outfit.image_full)
+  const outfit = await store.outfit(b.outfit_id);
+  if (!outfit || outfit.format !== LONG_FORMAT || !outfit.image_full)
     return { error: "Pick an outfit for this channel", status: 400 };
-  await at(`${ch.table}/${recId}`, { method: "PATCH", body: JSON.stringify({ fields: {
-    reference_image: [{ url: outfit.image_full, filename: `outfit-${outfit.id}.png` }],
-    Approved: true, "Render Command": `start render ${recId}`, Stage: "Start Production" } }) });
-  const r = await one(`INSERT INTO yt_render_jobs(workspace_id, table_id, record_id, title, outfit_id, outfit_name, clips_total, prev_stage, prev_approved)
-      VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *`,
+  // The job goes in first: the database allows one open render per video, so two clicks (or the Render tab and the
+  // Video Pipeline board at once) can't both start it. It waits as "preparing" until the record is ready.
+  const r = await one(`INSERT INTO yt_render_jobs(workspace_id, table_id, record_id, title, outfit_id, outfit_name, clips_total, prev_stage, prev_approved, status)
+      VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,'preparing') ON CONFLICT DO NOTHING RETURNING *`,
     [ws.id, ch.table, recId, f["Video Title"] || "(untitled)", outfit.id, outfit.name, est.clips, prev.stage, prev.approved]);
+  if (!r) return { existing: true, job: pubRender(await one(`SELECT * FROM yt_render_jobs WHERE record_id=$1 ORDER BY id DESC LIMIT 1`, [recId])) };
+  try {
+    await store.setOutfit(recId, outfit, { Approved: true, "Render Command": `start render ${recId}`, Stage: "Start Production" });
+  } catch (e) {
+    await q(`UPDATE yt_render_jobs SET status='failed', finished_at=now(), error='Could not save the outfit on the video, so nothing was started' WHERE id=$1`, [r.id]);
+    throw e;
+  }
+  r.status = "queued";
+  await q(`UPDATE yt_render_jobs SET status='queued', updated_at=now() WHERE id=$1`, [r.id]);
   return { ok: true, job: pubRender(r), est };
 }
 
@@ -249,8 +229,8 @@ export async function cancelRender(ws, id) {
       WHERE id=$1 AND workspace_id=$2 AND status='queued' RETURNING *`, [id, ws.id]);
   if (!r) return { error: "Only a render that hasn't started can be cancelled", status: 409 };
   // Put the record back as it was, so nothing that watches "Start Production" (the graphics watcher) picks it up.
-  if (r.prev_stage) await at(`${r.table_id}/${r.record_id}`, { method: "PATCH", body: JSON.stringify({ fields: {
-    Stage: r.prev_stage, Approved: !!r.prev_approved, "Render Command": "" } }) }).catch(() => {});
+  if (r.prev_stage) await storeFor(r.table_id).then(store => store.patch(r.record_id, {
+    Stage: r.prev_stage, Approved: !!r.prev_approved, "Render Command": "" })).catch(e => console.error(e));
   return { ok: true };
 }
 
@@ -258,7 +238,7 @@ export async function cancelRender(ws, id) {
 /** The helper asks for work. A render already marked as running comes back first (the helper restarted mid-render). */
 export async function nextRender(resumeOnly = false) {
   await seen();
-  await q(`UPDATE yt_render_jobs SET status='failed', finished_at=now(), error='Lost track of this render (no word from the server for ${RENDER_STALE_H} hours). Check Airtable and the Drive folder.'
+  await q(`UPDATE yt_render_jobs SET status='failed', finished_at=now(), error='Lost track of this render (no word from the server for ${RENDER_STALE_H} hours). Check the video card and the Drive folder.'
       WHERE status='rendering' AND updated_at < now() - interval '${RENDER_STALE_H} hours'`);
   const running = await one(`SELECT * FROM yt_render_jobs WHERE status='rendering' ORDER BY id LIMIT 1`);
   if (running) return { job: pubRender(running), table_id: running.table_id, resume: true };
@@ -266,7 +246,7 @@ export async function nextRender(resumeOnly = false) {
   const r = await one(`UPDATE yt_render_jobs SET status='rendering', started_at=now(), updated_at=now()
       WHERE id = (SELECT id FROM yt_render_jobs WHERE status='queued' ORDER BY id LIMIT 1) RETURNING *`);
   if (!r) return { job: null };
-  await at(`${r.table_id}/${r.record_id}`, { method: "PATCH", body: JSON.stringify({ fields: { Stage: "Creation In Progress" } }) }).catch(() => {});
+  await storeFor(r.table_id).then(store => store.patch(r.record_id, { Stage: "Creation In Progress" })).catch(e => console.error(e));
   return { job: pubRender(r), table_id: r.table_id, resume: false };
 }
 
@@ -284,18 +264,18 @@ export async function renderProgress(id, b) {
   return r ? { ok: true } : { error: "Render not in progress", status: 409 };
 }
 
-/** The helper reports the end: {drive_url, cost} or {error}. produce_video.py has already set the Airtable Stage. */
+/** The helper reports the end: {drive_url, cost} or {error}. produce_video.py has already set the Stage. */
 export async function renderDone(id, b) {
   const url = /^https:\/\//.test(b.drive_url || "") ? b.drive_url : null;
   const r = await one(`UPDATE yt_render_jobs SET status=$1, drive_url=$2, cost=COALESCE($3, cost), error=$4, finished_at=now(), updated_at=now()
       WHERE id=$5 AND status='rendering' RETURNING *`,
     [url ? "done" : "failed", url, Number.isFinite(b.cost) ? b.cost : null, url ? null : String(b.error || "The render stopped without a video").slice(0, 600), id]);
-  if (r && !url) {
+  if (r) try {
+    const store = await storeFor(r.table_id);
+    if (url) { if (r.cost != null && store.kind === "supabase") await store.patch(r.record_id, { "Render Cost USD": Number(r.cost) }); }
     // produce_video.py sets Render Failed itself; if it never started, the record is still at Creation In Progress,
     // which would block "Try again". Only that stage is touched.
-    const rec = await at(`${r.table_id}/${r.record_id}`).catch(() => null);
-    if (rec?.fields?.Stage === "Creation In Progress")
-      await at(`${r.table_id}/${r.record_id}`, { method: "PATCH", body: JSON.stringify({ fields: { Stage: "Render Failed" } }) }).catch(() => {});
-  }
+    else if ((await store.get(r.record_id)).fields.Stage === "Creation In Progress") await store.patch(r.record_id, { Stage: "Render Failed" });
+  } catch (e) { console.error(e); }
   return r ? { ok: true, job: pubRender(r) } : { error: "Render not in progress", status: 409 };
 }

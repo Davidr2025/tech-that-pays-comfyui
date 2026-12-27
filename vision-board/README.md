@@ -46,10 +46,13 @@ way Mississauga Insider and Tech That Pays were built.
 
 ## Video Pipeline (`/videos.html`)
 
-A read-only Kanban of every video record for both channels, one column per stage. Click a card for every field and the full script.
+A Kanban of every video record for both channels, one column per stage. Click a card for every field and the full script. Drag a card (or use **Move to** on the card, for phones) to change its stage.
 
-- **Data:** Supabase tables `tech_that_pays_videos` and `limitless_mortgages_videos`, through `api/videos.js` (signed-in cookie only, GET only).
-- **Env vars:** `SUPABASE_URL` and `SUPABASE_SECRET_KEY`. Without them the page says Supabase isn't connected.
+- **Data:** Supabase tables `tech_that_pays_videos` and `limitless_mortgages_videos`, through `api/videos.js` (signed-in cookie only).
+- **Renders:** dropping a card on **Start Production** asks for the outfit, shows the cost, and puts the video in the Render tab's queue. Both places use that one queue, and the database allows one open render per video. Shorts aren't covered.
+- **Where records live:** `lib/yt/store.js` serves the Ideas board, the Render tab and YSM from Supabase or Airtable, following the Supabase table `data_switch` (skill `render`), the same row the render on the VPS reads.
+- **Outfit photos:** Supabase table `outfits`, files in the private storage bucket `avatars`.
+- **Env vars:** `SUPABASE_URL` and `SUPABASE_SECRET_KEY`. Without them the page says Supabase isn't connected and the other pages use Airtable.
 
 ## YouTube Research (`/youtube.html`)
 
