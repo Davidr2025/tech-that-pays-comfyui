@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-27T09:50:24.418Z",
+  "updatedAt": "2026-12-27T13:50:21.855Z",
   "source": "Open-Meteo",
   "sourceUrl": "https://open-meteo.com/",
   "current": {
@@ -21,7 +21,7 @@
       "date": "2026-12-28",
       "max": 5,
       "min": 0,
-      "precipChance": 12,
+      "precipChance": 14,
       "text": "Overcast",
       "icon": "☁️"
     },
@@ -30,21 +30,21 @@
       "max": 3,
       "min": 0,
       "precipChance": 18,
-      "text": "Light snow",
-      "icon": "🌨️"
+      "text": "Overcast",
+      "icon": "☁️"
     },
     {
       "date": "2026-12-30",
-      "max": 2,
-      "min": -1,
+      "max": 3,
+      "min": 0,
       "precipChance": 14,
-      "text": "Light snow",
-      "icon": "🌨️"
+      "text": "Overcast",
+      "icon": "☁️"
     },
     {
       "date": "2026-12-31",
-      "max": 5,
-      "min": 0,
+      "max": 4,
+      "min": -1,
       "precipChance": 4,
       "text": "Overcast",
       "icon": "☁️"
@@ -52,9 +52,9 @@
     {
       "date": "2027-01-01",
       "max": 1,
-      "min": 0,
+      "min": -1,
       "precipChance": 7,
-      "text": "Snow",
+      "text": "Light snow",
       "icon": "🌨️"
     }
   ]
