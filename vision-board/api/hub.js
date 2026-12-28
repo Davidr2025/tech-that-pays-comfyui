@@ -3,7 +3,7 @@
 // The agents themselves talk to api/hub-mcp.js with their own keys.
 import { requestIsAuthed } from "../lib/auth.js";
 import {
-  HUMAN, HubError, createAgent, rotateAgent, revokeAgent, listAgents, startThread, postMessage,
+  HUMAN, HubError, createAgent, rotateAgent, revokeAgent, setWakeLinkFor, listAgents, startThread, postMessage,
   listThreads, readThread, editMessage, deleteThread, listApprovals, decideApproval, markSeen, summary,
 } from "../lib/hub/core.js";
 import { pushConfigured, publicKey, saveSubscription, removeSubscription, countSubscriptions, notifyDavid } from "../lib/hub/push.js";
@@ -36,6 +36,15 @@ const ROUTES = [
   ["POST", /^\/agents$/, (m, p, b) => createAgent(b)],
   ["POST", /^\/agents\/(\d+)\/rotate$/, m => rotateAgent(Number(m[1]))],
   ["POST", /^\/agents\/(\d+)\/revoke$/, m => revokeAgent(Number(m[1]))],
+  // David pastes a wake link (or a Claude Code routine id + its API token) on the Agents tab.
+  ["POST", /^\/agents\/(\d+)\/wake$/, async (m, p, b) => {
+    const target = String(b.target || "").trim(), routine = /^trig_[A-Za-z0-9]{10,60}$/.test(target);
+    const status = await setWakeLinkFor(m[1], routine
+      ? { url: `https://api.anthropic.com/v1/claude_code/routines/${target}/fire`, key: b.key,
+          headers: { "anthropic-version": "2023-06-01" }, format: "text", minSeconds: 120 }
+      : { url: target, key: b.key, minSeconds: b.min_seconds });
+    return { ok: true, status };
+  }],
   ["POST", /^\/approvals\/(\d+)$/, (m, p, b) => decideApproval(m[1], b.decision)],
 ];
 

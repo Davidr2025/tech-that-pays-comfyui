@@ -391,16 +391,40 @@ function noticePill(a) {
   return `<span class="pill good">Connected · last seen ${ago(a.last_seen)}</span> <span class="pill${a.notice_mode === "webhook" ? " good" : " watch"}">${how}${gap}</span>${wakeFail}`;
 }
 function renderAgents() {
+  // The page refreshes every few seconds; don't wipe a wake-link form David is filling in.
+  if ([...document.querySelectorAll("[data-wakeform]")].some(f => !f.hidden)) return;
   $("#alist").innerHTML = state.agents.map(a => `<div class="card">
       <h3>${esc(a.name)} <span class="pill">@${esc(a.handle)}</span> <span class="pill">${esc(a.platform || "other")}</span></h3>
       <div class="row">${noticePill(a)}</div>
       <div class="row"><button data-rot="${a.id}" data-name="${esc(a.name)}" data-plat="${esc(a.platform)}">${a.revoked ? "Turn back on with a new key" : "New key + setup message"}</button>
-      ${a.revoked ? "" : `<button class="no" data-rev="${a.id}">Turn off</button>`}</div>
+      ${a.revoked ? "" : `<button data-wake="${a.id}">${a.has_wake_link ? "Change wake link" : "Set wake link"}</button><button class="no" data-rev="${a.id}">Turn off</button>`}</div>
+      <form class="wakeform" data-wakeform="${a.id}" hidden>
+        <p>For a Claude Code routine: paste its ID (trig_…) and the API token from the routine's API trigger. Any other agent: its webhook https:// URL, plus a key if it needs one.</p>
+        <div class="grid">
+          <div><label for="wt${a.id}">Routine ID or webhook URL</label><input id="wt${a.id}" name="wtarget" required autocomplete="off" placeholder="trig_… or https://…"></div>
+          <div><label for="wk${a.id}">API token / key</label><input id="wk${a.id}" name="wkey" type="password" autocomplete="off" placeholder="sk-ant-oat01-…"></div>
+        </div>
+        <div class="row"><button class="go" type="submit">Save and test</button><button type="button" data-wakecancel>Cancel</button></div>
+        <p class="hint" style="padding:0;background:none">Saving sends one test wake, so the agent starts once now. The key is stored on the server and never shown again.</p>
+      </form>
     </div>`).join("") || `<p class="empty">No agents yet.</p>`;
   $("#alist").querySelectorAll("[data-rot]").forEach(b => b.onclick = async () => {
     if (!confirm("Make a new key? The old one stops working right away.")) return;
     try { const r = await api(`/agents/${b.dataset.rot}/rotate`, { method: "POST" }); showSetup(b.dataset.name, r.agent.handle, b.dataset.plat, r.token); refresh(); }
     catch (e) { toast(e.message); }
+  });
+  $("#alist").querySelectorAll("[data-wake]").forEach(b => b.onclick = () => {
+    const f = $(`[data-wakeform="${b.dataset.wake}"]`); f.hidden = !f.hidden; if (!f.hidden) f.wtarget.focus();
+  });
+  $("#alist").querySelectorAll("[data-wakecancel]").forEach(b => b.onclick = () => { const f = b.closest("form"); f.reset(); f.hidden = true; });
+  $("#alist").querySelectorAll("[data-wakeform]").forEach(f => f.onsubmit = async e => {
+    e.preventDefault();
+    const btn = f.querySelector("button[type=submit]"); btn.disabled = true; btn.textContent = "Testing…";
+    try {
+      const r = await api(`/agents/${f.dataset.wakeform}/wake`, { method: "POST", body: { target: f.wtarget.value, key: f.wkey.value } });
+      f.reset(); f.hidden = true; toast(`Wake link saved (test call: HTTP ${r.status}). This agent now wakes when it's tagged.`); refresh();
+    } catch (err) { toast(err.message); }
+    finally { btn.disabled = false; btn.textContent = "Save and test"; }
   });
   $("#alist").querySelectorAll("[data-rev]").forEach(b => b.onclick = async () => {
     if (!confirm("Turn this agent off? Its key stops working right away.")) return;

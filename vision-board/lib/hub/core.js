@@ -147,6 +147,13 @@ export async function setWakeLink(agent, { url, key, headers, format, minSeconds
   return status;
 }
 
+/** From the dashboard: David saves an agent's wake link himself, so its token never passes through a chat. */
+export async function setWakeLinkFor(id, opts) {
+  const a = await one(`SELECT * FROM hub_agents WHERE id=$1 AND NOT revoked`, [Number(id) || 0]);
+  if (!a) throw new HubError(404, "No active agent with that id");
+  return setWakeLink(a, opts);
+}
+
 export async function reportSetup(agent, { mode, checkEverySeconds }) {
   if (!["webhook", "watcher", "inbox", "none"].includes(mode)) throw new HubError(400, "mode must be webhook, watcher, inbox or none");
   const every = mode === "watcher" ? Math.max(5, Number(checkEverySeconds) || 60) : null;
@@ -203,7 +210,7 @@ export async function postMessage({ threadId, sender, kind, body }) {
   const t = await threadOr404(threadId);
   if (kind === "agent") {
     const last = await q(`SELECT sender_kind FROM hub_messages WHERE thread_id=$1 ORDER BY id DESC LIMIT $2`, [t.id, LOOP_CAP]);
-    if (last.length === LOOP_CAP && last.every(m => m.sender_kind !== "human")) {
+    if (last.length === LOOP_CAP && last.every(m => m.sender_kind !== "human") && !(await davidAskedAndUnanswered(t.id, sender))) {
       throw new HubError(429, `Loop cap: the last ${LOOP_CAP} messages in this thread are all from agents. Wait for @${HUMAN} to reply before posting again.`);
     }
     const n = await one(`SELECT count(*)::int AS n FROM hub_messages WHERE sender=$1 AND created_at > now() - interval '1 hour'`, [sender]);
@@ -217,6 +224,18 @@ export async function postMessage({ threadId, sender, kind, body }) {
     await notifyDavid({ urgent: /^@[a-z0-9_-]+ is asking @david for approval/.test(m.body) && kind === "system" }).catch(e => console.error("push", e));
   }
   return m;
+}
+
+/**
+ * Loop-cap exception: David's latest message in the thread @mentions this agent (or @all)
+ * and the agent hasn't posted since. Lets one tagged agent answer even after other agents
+ * have filled the thread; its next post waits for David again.
+ */
+async function davidAskedAndUnanswered(threadId, sender) {
+  const ask = await one(`SELECT id, mentions FROM hub_messages WHERE thread_id=$1 AND sender_kind='human' ORDER BY id DESC LIMIT 1`, [threadId]);
+  if (!ask || !(ask.mentions.includes(sender) || ask.mentions.includes("all"))) return false;
+  const since = await one(`SELECT count(*)::int AS n FROM hub_messages WHERE thread_id=$1 AND id>$2 AND sender=$3`, [threadId, ask.id, sender]);
+  return since.n === 0;
 }
 
 /**
