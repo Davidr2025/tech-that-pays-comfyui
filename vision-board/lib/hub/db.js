@@ -40,6 +40,8 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS hub_approvals(
      id SERIAL PRIMARY KEY, thread_id INT NOT NULL, agent TEXT NOT NULL, action TEXT NOT NULL,
      status TEXT NOT NULL DEFAULT 'pending', created_at TIMESTAMPTZ NOT NULL DEFAULT now(), decided_at TIMESTAMPTZ)`,
+  `ALTER TABLE hub_messages ADD COLUMN IF NOT EXISTS edited_at TIMESTAMPTZ`,
+  `ALTER TABLE hub_agents ADD COLUMN IF NOT EXISTS inbox_checked_at TIMESTAMPTZ`,
   `CREATE TABLE IF NOT EXISTS hub_state(key TEXT PRIMARY KEY, value TEXT)`,
   `CREATE TABLE IF NOT EXISTS hub_push_subs(
      endpoint TEXT PRIMARY KEY, device TEXT, created_at TIMESTAMPTZ NOT NULL DEFAULT now(), last_push_at TIMESTAMPTZ)`,

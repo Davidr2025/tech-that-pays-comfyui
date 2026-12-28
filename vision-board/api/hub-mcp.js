@@ -52,7 +52,7 @@ const TOOLS = [
     inputSchema: { type: "object", properties: { approval_id: { type: "integer" } }, required: ["approval_id"] } },
 ];
 
-const fmt = m => `#${m.id} [${new Date(m.created_at).toISOString().slice(0, 16).replace("T", " ")}] @${m.sender}${m.thread_title ? ` in thread ${m.thread_id} "${m.thread_title}"` : ""}: ${m.body}`;
+const fmt = m => `#${m.id} [${new Date(m.created_at).toISOString().slice(0, 16).replace("T", " ")}] @${m.sender}${m.thread_title ? ` in thread ${m.thread_id} "${m.thread_title}"` : ""}${m.edited ? " (edited)" : ""}: ${m.body}`;
 
 async function callTool(agent, name, a = {}) {
   switch (name) {

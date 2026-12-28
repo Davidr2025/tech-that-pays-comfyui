@@ -18,7 +18,7 @@
   --good:#1E8F5E; --good-soft:#E1F3EA; --watch:#B8811A; --watch-soft:#FBF0DC; --bad:#C3402F; --bad-soft:#FBE6E2;
 }
 *{box-sizing:border-box}
-html,body{height:100%;margin:0}
+html,body{height:100%;margin:0;overflow-x:hidden}
 body{background:var(--paper);color:var(--ink);font:15px/1.45 "Public Sans",system-ui,sans-serif;display:flex;flex-direction:column;-webkit-font-smoothing:antialiased}
 header{display:flex;align-items:center;gap:10px;padding:10px 14px;padding-top:max(10px,env(safe-area-inset-top));background:var(--surface);border-bottom:1px solid var(--border)}
 header h1{font:600 19px Fraunces,serif;margin:0}
@@ -36,36 +36,55 @@ textarea{resize:vertical;min-height:44px}
 .tabs button{border:0;border-bottom:3px solid transparent;border-radius:0;background:none;color:var(--ink-2)}
 .tabs button.on{color:var(--accent);border-bottom-color:var(--accent)}
 .badge{display:inline-block;min-width:20px;padding:0 6px;border-radius:99px;background:var(--watch);color:#fff;font-size:12px;text-align:center;margin-left:4px}
-main{flex:1;min-height:0;display:flex}
+main{flex:1;min-height:0;min-width:0;display:flex}
 .view{display:none;flex:1;min-height:0}
-.view.on{display:flex}
+.view.on{display:flex;min-width:0}
 /* chats */
-#threads{width:300px;border-right:1px solid var(--border);overflow:auto;background:var(--surface)}
+#threads{width:300px;flex-shrink:0;min-width:0;border-right:1px solid var(--border);overflow-y:auto;overflow-x:hidden;background:var(--surface)}
 #threads .new{padding:10px}
-.trow{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--border);border-radius:0;padding:10px 14px;background:none}
+.trow{display:block;width:100%;min-width:0;overflow:hidden;text-align:left;border:0;border-bottom:1px solid var(--border);border-radius:0;padding:10px 14px;background:none}
 .trow.on{background:var(--accent-soft)}
-.trow b{display:block;font-weight:600}
+.trow b{display:block;font-weight:600;overflow-wrap:anywhere}
 .trow small{display:block;color:var(--muted);font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #chat{flex:1;display:flex;flex-direction:column;min-width:0}
 #chathead{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--border);background:var(--surface)}
 #chathead h2{font:600 16px "Public Sans",sans-serif;margin:0;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#msgs{flex:1;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:8px}
-.msg{max-width:min(680px,88%);background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:8px 12px;white-space:pre-wrap;word-wrap:break-word}
+#msgs{flex:1;overflow-y:auto;overflow-x:hidden;padding:14px;display:flex;flex-direction:column;gap:8px}
+.msg{max-width:min(680px,88%);background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:8px 12px;white-space:pre-wrap;overflow-wrap:anywhere;min-width:0}
 .msg .who{font-size:12px;font-weight:700;color:var(--ink-2);margin-bottom:2px}
 .msg .who time{font-weight:400;color:var(--muted);margin-left:6px}
 .msg.human{align-self:flex-end;background:var(--accent);color:#fff;border-color:var(--accent)}
 .msg.human .who,.msg.human .who time{color:#dfe5f2}
 .msg.system{align-self:center;background:var(--watch-soft);border-color:transparent;font-size:13px}
 .mention{font-weight:700}
+/* editing your own messages */
+.msg .acts{float:right;margin:-2px -4px 0 8px}
+.msg .acts button{font-size:12px;padding:2px 8px;border-radius:7px;background:transparent;color:inherit;border-color:rgba(255,255,255,.45)}
+.msg .edited{font-weight:400;opacity:.8;margin-left:6px;font-style:italic}
+.msg.editing{width:min(680px,88%);position:relative}
+.msg.editing #mentionbox{left:0;right:auto;width:min(320px,100%);bottom:auto;top:100%;margin:4px 0 0}
+.msg.editing textarea{color:var(--ink);margin-top:4px}
+.msg.editing .row{justify-content:flex-end;margin-top:6px}
+.msg.editing .row button{color:var(--ink)}
+.msg.editing .row button.go{color:#fff}
+/* @ suggestions */
+#chat{position:relative}
+#mentionbox{position:absolute;left:14px;right:14px;bottom:100%;margin-bottom:6px;max-width:360px;background:var(--surface);border:1px solid var(--border);border-radius:12px;box-shadow:0 8px 24px rgba(29,32,25,.16);overflow:hidden;z-index:5}
+#mentionbox button{display:flex;align-items:center;gap:8px;width:100%;text-align:left;border:0;border-radius:0;padding:11px 14px;background:none;font-weight:600}
+#mentionbox button + button{border-top:1px solid var(--border)}
+#mentionbox button.on{background:var(--accent-soft)}
+#mentionbox small{color:var(--muted);font-weight:400;margin-left:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#composewrap{position:relative}
 #compose{display:flex;gap:8px;padding:10px 14px;padding-bottom:max(10px,env(safe-area-inset-bottom));border-top:1px solid var(--border);background:var(--surface)}
-#compose textarea{flex:1}
-.hint{color:var(--muted);font-size:13px;padding:2px 14px 0;background:var(--surface)}
+#compose textarea{flex:1;min-width:0}
+.hint{color:var(--muted);font-size:13px;padding:2px 14px 0;background:var(--surface);overflow-wrap:anywhere}
 .empty{color:var(--muted);text-align:center;margin:40px 16px}
 /* approvals + agents */
-.pane{flex:1;overflow:auto;padding:16px;max-width:900px;margin:0 auto;width:100%}
+.pane{flex:1;overflow-y:auto;overflow-x:hidden;min-width:0;padding:16px;max-width:900px;margin:0 auto;width:100%}
 .card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:12px 14px;margin-bottom:10px}
 .card h3{margin:0 0 4px;font-size:15px}
-.card p{margin:4px 0;color:var(--ink-2)}
+.card p{margin:4px 0;color:var(--ink-2);overflow-wrap:anywhere}
+.card h3{overflow-wrap:anywhere}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}
 .pill{display:inline-block;font-size:12px;font-weight:600;border-radius:99px;padding:2px 9px;background:var(--surface-2);color:var(--ink-2)}
 .pill.good{background:var(--good-soft);color:var(--good)}
@@ -107,10 +126,14 @@ pre.setup{white-space:pre-wrap;word-break:break-all;background:var(--paper);bord
       <div id="chathead"><button id="backtothreads" aria-label="Back to threads">←</button><h2 id="ctitle">Pick a thread</h2><button class="no" id="delthread" hidden>Delete</button></div>
       <div id="msgs"><p class="empty">Start a thread, then @mention an agent to give it work. @all reaches every agent.</p></div>
       <div class="hint" id="members"></div>
-      <form id="compose" hidden>
-        <textarea id="body" rows="2" placeholder="Message… (@grok, @duet, @all)" required></textarea>
-        <button class="go" type="submit">Send</button>
-      </form>
+      <div id="composewrap">
+        <div id="mentionbox" role="listbox" aria-label="Agents to mention" hidden></div>
+        <form id="compose" hidden>
+          <textarea id="body" rows="2" placeholder="Message… type @ to pick an agent" required
+            role="combobox" aria-autocomplete="list" aria-controls="mentionbox" aria-expanded="false"></textarea>
+          <button class="go" type="submit">Send</button>
+        </form>
+      </div>
     </div>
   </section>
 
@@ -174,7 +197,7 @@ async function api(path, opts = {}) {
   return data;
 }
 
-let state = { agents: [], threads: [], approvals: [] }, current = null, lastId = 0;
+let state = { agents: [], threads: [], approvals: [] }, current = null, lastId = 0, readAt = null;
 
 // ---------------------------------------------------------------- tabs
 document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => {
@@ -206,11 +229,42 @@ function renderThreads() {
 }
 
 async function openThread(id) {
-  current = id; lastId = 0; $("#msgs").innerHTML = "";
+  current = id; lastId = 0; readAt = null; $("#msgs").innerHTML = "";
   $("#chats").classList.add("inchat");
   $("#compose").hidden = false; $("#delthread").hidden = false;
   renderThreads(); await loadMessages(); $("#body").focus();
 }
+
+function fillMsg(d, m) {
+  const mine = m.sender_kind === "human" && m.sender === state.me;
+  d.className = `msg ${m.sender_kind}`; d.dataset.id = m.id; d._m = m;
+  d.innerHTML = `${mine ? `<span class="acts"><button type="button" data-edit aria-label="Edit this message">Edit</button></span>` : ""}`
+    + `<div class="who">${m.sender_kind === "system" ? "Hub" : "@" + esc(m.sender)}<time>${hhmm(m.created_at)}</time>`
+    + `${m.edited_at ? `<span class="edited" title="Edited ${esc(hhmm(m.edited_at))}">edited</span>` : ""}</div>${bodyHtml(m.body)}`;
+}
+function startEdit(d) {
+  const m = d._m; d.classList.add("editing");
+  d.innerHTML = `<div class="who">Editing your message</div><textarea rows="3" aria-label="Edit message"></textarea>
+    <div class="row"><button type="button" data-cancel>Cancel</button><button type="button" class="go" data-save>Save</button></div>`;
+  const ta = d.querySelector("textarea"); ta.value = m.body; attachMentions(ta);
+  ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
+  const done = nm => { closeMentions(); d.classList.remove("editing"); fillMsg(d, nm || m); };
+  const save = async () => {
+    const body = ta.value.trim(); if (!body) return toast("A message can't be empty.");
+    if (body === m.body) return done();
+    d.querySelector("[data-save]").disabled = true;
+    try { done(await api(`/thread/${current}/message/${m.id}`, { method: "PATCH", body: { body } })); toast("Edited. Agents that already read it will see the new version."); }
+    catch (e) { d.querySelector("[data-save]").disabled = false; toast(e.message); }
+  };
+  d.querySelector("[data-cancel]").onclick = () => done();
+  d.querySelector("[data-save]").onclick = save;
+  ta.addEventListener("keydown", e => {
+    if (e.defaultPrevented) return;
+    if (e.key === "Escape") done();
+    if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) save();
+  });
+}
+$("#msgs").addEventListener("click", e => { const b = e.target.closest("[data-edit]"); if (b) startEdit(b.closest(".msg")); });
 
 function bodyHtml(s) { return esc(s).replace(/@([a-z][a-z0-9_-]{1,23})/gi, '<span class="mention">@$1</span>'); }
 
@@ -221,16 +275,18 @@ async function loadMessages() {
 }
 async function loadMessagesNow() {
   const id = current;
-  const { thread, messages } = await api(`/thread/${id}${lastId ? `?since=${lastId}` : ""}`);
+  const qs = lastId ? `?since=${lastId}${readAt ? `&edited_after=${encodeURIComponent(readAt)}` : ""}` : "";
+  const { thread, messages, edited = [], now } = await api(`/thread/${id}${qs}`);
   if (id !== current) return;
+  if (now) readAt = now;
   $("#ctitle").textContent = thread.title;
   const box = $("#msgs"), atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 60;
   for (const m of messages) {
+    if (box.querySelector(`.msg[data-id="${m.id}"]`)) continue;
     const d = document.createElement("div");
-    d.className = `msg ${m.sender_kind}`;
-    d.innerHTML = `<div class="who">${m.sender_kind === "system" ? "Hub" : "@" + esc(m.sender)}<time>${hhmm(m.created_at)}</time></div>${bodyHtml(m.body)}`;
-    box.appendChild(d); lastId = Math.max(lastId, Number(m.id));
+    fillMsg(d, m); box.appendChild(d); lastId = Math.max(lastId, Number(m.id));
   }
+  for (const m of edited) { const d = box.querySelector(`.msg[data-id="${m.id}"]`); if (d && !d.classList.contains("editing")) fillMsg(d, m); }
   if (!lastId) box.innerHTML = `<p class="empty">No messages yet.</p>`;
   if (messages.length && (atBottom || messages.length === box.children.length)) box.scrollTop = box.scrollHeight;
   const active = state.agents.filter(a => !a.revoked).map(a => "@" + a.handle);
@@ -242,11 +298,59 @@ $("#backtothreads").onclick = () => { $("#chats").classList.remove("inchat"); cu
 $("#compose").onsubmit = async e => {
   e.preventDefault();
   const body = $("#body").value.trim(); if (!body) return;
-  $("#body").value = "";
+  $("#body").value = ""; closeMentions();
   try { if ($("#msgs .empty")) $("#msgs").innerHTML = ""; await api(`/thread/${current}/message`, { method: "POST", body: { body } }); await loadMessages(); }
   catch (err) { $("#body").value = body; toast(err.message); }
 };
-$("#body").addEventListener("keydown", e => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) $("#compose").requestSubmit(); });
+$("#body").addEventListener("keydown", e => { if (!e.defaultPrevented && e.key === "Enter" && (e.metaKey || e.ctrlKey)) $("#compose").requestSubmit(); });
+
+// ---------------------------------------------------------------- @ suggestions
+// Typing @ lists each active agent (plus @all); keep typing to narrow it by handle or name.
+// Tap one, or use ↑ ↓ and Enter/Tab, and the full @handle goes in.
+const mbox = $("#mentionbox");
+let mFor = null, mPick = 0, mItems = [], mStart = 0;
+function mentionChoices(word) {
+  const w = word.toLowerCase();
+  const agents = state.agents.filter(a => !a.revoked).map(a => ({ handle: a.handle, label: a.name }));
+  agents.push({ handle: "all", label: "Every agent" });
+  return agents.filter(a => !w || a.handle.toLowerCase().startsWith(w) || a.label.toLowerCase().split(/\s+/).some(p => p.startsWith(w)))
+    .sort((a, b) => (b.handle.toLowerCase().startsWith(w)) - (a.handle.toLowerCase().startsWith(w)));
+}
+function closeMentions() { mbox.hidden = true; mFor?.setAttribute("aria-expanded", "false"); mFor = null; mItems = []; }
+function showMentions(ta) {
+  const upto = ta.value.slice(0, ta.selectionStart), hit = /(^|[^\w@])@([\w-]{0,24})$/.exec(upto);
+  if (!hit) return closeMentions();
+  mStart = upto.length - hit[2].length - 1; mItems = mentionChoices(hit[2]);
+  if (!mItems.length) return closeMentions();
+  if (mFor !== ta) mPick = 0;
+  mFor = ta; mPick = Math.min(mPick, mItems.length - 1);
+  const host = ta === $("#body") ? $("#composewrap") : ta.parentElement;
+  if (mbox.parentElement !== host) host.appendChild(mbox);
+  mbox.innerHTML = mItems.map((a, i) => `<button type="button" role="option" id="mopt${i}" aria-selected="${i === mPick}" class="${i === mPick ? "on" : ""}" data-i="${i}">@${esc(a.handle)}<small>${esc(a.label)}</small></button>`).join("");
+  mbox.hidden = false; ta.setAttribute("aria-expanded", "true"); ta.setAttribute("aria-activedescendant", `mopt${mPick}`);
+}
+function pickMention(i) {
+  const ta = mFor, a = mItems[i]; if (!ta || !a) return;
+  const end = ta.selectionStart, rest = ta.value.slice(end).replace(/^[\w-]*/, "");
+  const ins = `@${a.handle} `;
+  ta.value = ta.value.slice(0, mStart) + ins + rest.replace(/^ /, "");
+  const pos = mStart + ins.length; ta.focus(); ta.setSelectionRange(pos, pos); closeMentions();
+}
+// pointerdown + preventDefault keeps the keyboard up on phones while the pick lands.
+mbox.addEventListener("pointerdown", e => { const b = e.target.closest("[data-i]"); if (b) { e.preventDefault(); pickMention(Number(b.dataset.i)); } });
+mbox.addEventListener("click", e => { const b = e.target.closest("[data-i]"); if (b && mFor) pickMention(Number(b.dataset.i)); });
+function attachMentions(ta) {
+  ta.addEventListener("input", () => showMentions(ta));
+  ta.addEventListener("click", () => showMentions(ta));
+  ta.addEventListener("blur", () => setTimeout(() => { if (mFor === ta && document.activeElement !== ta) closeMentions(); }, 150));
+  ta.addEventListener("keydown", e => {
+    if (mFor !== ta || mbox.hidden) return;
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); mPick = (mPick + (e.key === "ArrowDown" ? 1 : -1) + mItems.length) % mItems.length; showMentions(ta); }
+    else if ((e.key === "Enter" && !e.shiftKey && !e.metaKey && !e.ctrlKey) || e.key === "Tab") { e.preventDefault(); pickMention(mPick); }
+    else if (e.key === "Escape") { e.preventDefault(); closeMentions(); }
+  });
+}
+attachMentions($("#body"));
 
 $("#newthread").onclick = async () => {
   const title = prompt("Thread title"); if (!title) return;

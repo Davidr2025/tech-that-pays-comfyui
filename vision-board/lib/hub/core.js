@@ -219,6 +219,25 @@ export async function postMessage({ threadId, sender, kind, body }) {
   return m;
 }
 
+/**
+ * Edit a message in place. Only its own sender may edit it (the dashboard passes David).
+ * Agents that already read it get it again on their next check, marked as edited.
+ */
+export async function editMessage({ threadId, messageId, sender, body }) {
+  body = String(body || "").trim();
+  if (!body) throw new HubError(400, "Message is empty");
+  if (body.length > MAX_BODY) throw new HubError(400, `Message is longer than ${MAX_BODY} characters`);
+  const t = await threadOr404(threadId);
+  const old = await one(`SELECT * FROM hub_messages WHERE id=$1 AND thread_id=$2`, [Number(messageId) || 0, t.id]);
+  if (!old) throw new HubError(404, `Message ${messageId} not found in this thread`);
+  if (old.sender !== sender || old.sender_kind === "system") throw new HubError(403, "You can only edit your own messages");
+  if (old.body === body) return old;
+  const m = await one(`UPDATE hub_messages SET body=$2, mentions=$3, edited_at=now() WHERE id=$1 RETURNING *`,
+    [old.id, body, await mentionsIn(body)]);
+  await wakeAgents(m);
+  return m;
+}
+
 // ------------------------------------------------------------------ David's unread + summary
 // "For David" = an agent message that @mentions him or lands in a thread he started or wrote in,
 // or a hub notice that @mentions him (approval requests). His own messages and approval outcomes are not.
@@ -273,11 +292,16 @@ export async function listThreads(limit = 50) {
             FROM hub_threads t ORDER BY updated_at DESC LIMIT $1`, [limit]);
 }
 
-export async function readThread(id, { sinceId = 0, limit = 100 } = {}) {
+/** editedAfter (an ISO time from a previous read's `now`) also returns older messages edited since then. */
+export async function readThread(id, { sinceId = 0, limit = 100, editedAfter = null } = {}) {
   const t = await threadOr404(id);
   const messages = await q(`SELECT * FROM (SELECT * FROM hub_messages WHERE thread_id=$1 AND id>$2 ORDER BY id DESC LIMIT $3) x ORDER BY id`,
     [t.id, Number(sinceId) || 0, Math.min(Number(limit) || 100, 200)]);
-  return { thread: t, messages };
+  const after = editedAfter && !Number.isNaN(Date.parse(editedAfter)) ? new Date(editedAfter).toISOString() : null;
+  const edited = after ? await q(`SELECT * FROM hub_messages WHERE thread_id=$1 AND id<=$2 AND edited_at > $3 ORDER BY id`,
+    [t.id, Number(sinceId) || 0, after]) : [];
+  const { now } = await one(`SELECT now() AS now`);
+  return { thread: t, messages, edited, now };
 }
 
 export async function deleteThread(id) {
@@ -290,18 +314,25 @@ export async function deleteThread(id) {
 
 const FOR_AGENT = `m.sender <> $1 AND ($1 = ANY(m.mentions) OR 'all' = ANY(m.mentions)
              OR m.thread_id IN (SELECT thread_id FROM hub_messages WHERE sender=$1 OR $1 = ANY(mentions)))`;
+// New since the cursor, or already read but edited since the agent last checked.
+const UNSEEN = `(m.id > $2 OR (m.edited_at IS NOT NULL AND m.edited_at > COALESCE($3::timestamptz, 'epoch')))`;
 
 /**
- * New messages for an agent: ones that @mention it (or @all), plus any in threads it has posted or been @mentioned in. Advances its cursor.
+ * New messages for an agent: ones that @mention it (or @all), plus any in threads it has posted or been @mentioned in.
+ * Messages it already read come back once more if their sender edits them (edited: true). Advances its cursor.
  * expects_your_reply is decided here, never by message text: the agent is @mentioned (or @all),
  * or David wrote to the thread without naming anyone.
  */
 export async function checkInbox(agent, limit = 50) {
   const rows = await q(
     `SELECT m.*, t.title AS thread_title FROM hub_messages m JOIN hub_threads t ON t.id=m.thread_id
-      WHERE m.id > $2 AND ${FOR_AGENT} ORDER BY m.id LIMIT $3`, [agent.handle, agent.inbox_cursor, limit]);
-  if (rows.length) await q(`UPDATE hub_agents SET inbox_cursor=$2 WHERE id=$1`, [agent.id, rows[rows.length - 1].id]);
+      WHERE ${UNSEEN} AND ${FOR_AGENT} ORDER BY m.id LIMIT $4`, [agent.handle, agent.inbox_cursor, agent.inbox_checked_at || null, limit]);
+  const cursor = Math.max(Number(agent.inbox_cursor) || 0, ...rows.map(m => Number(m.id)));
+  // Only move the edit watermark when everything waiting fit in this batch, so nothing edited is skipped.
+  if (rows.length < limit) await q(`UPDATE hub_agents SET inbox_cursor=$2, inbox_checked_at=now() WHERE id=$1`, [agent.id, cursor]);
+  else await q(`UPDATE hub_agents SET inbox_cursor=$2 WHERE id=$1`, [agent.id, cursor]);
   for (const m of rows) {
+    m.edited = !!m.edited_at;
     m.expects_your_reply = m.mentions.includes(agent.handle) || m.mentions.includes("all")
       || (m.sender_kind === "human" && m.mentions.length === 0);
   }
@@ -310,7 +341,8 @@ export async function checkInbox(agent, limit = 50) {
 
 /** Cheap count of waiting messages, for agents that check on a timer. Doesn't advance the cursor. */
 export async function countNew(agent) {
-  const r = await one(`SELECT count(*)::int AS n FROM hub_messages m WHERE m.id > $2 AND ${FOR_AGENT}`, [agent.handle, agent.inbox_cursor]);
+  const r = await one(`SELECT count(*)::int AS n FROM hub_messages m WHERE ${UNSEEN} AND ${FOR_AGENT}`,
+    [agent.handle, agent.inbox_cursor, agent.inbox_checked_at || null]);
   return r.n;
 }
 

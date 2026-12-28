@@ -4,7 +4,7 @@
 import { requestIsAuthed } from "../lib/auth.js";
 import {
   HUMAN, HubError, createAgent, rotateAgent, revokeAgent, listAgents, startThread, postMessage,
-  listThreads, readThread, deleteThread, listApprovals, decideApproval, markSeen, summary,
+  listThreads, readThread, editMessage, deleteThread, listApprovals, decideApproval, markSeen, summary,
 } from "../lib/hub/core.js";
 import { pushConfigured, publicKey, saveSubscription, removeSubscription, countSubscriptions, notifyDavid } from "../lib/hub/push.js";
 
@@ -28,9 +28,10 @@ const ROUTES = [
   }],
   ["POST", /^\/push\/unsubscribe$/, async (m, p, b) => { await removeSubscription(b.endpoint); return { ok: true }; }],
   ["POST", /^\/push\/test$/, async (m, p, b, url) => ({ results: await notifyDavid({ force: true, subject: url.origin }) })],
-  ["GET", /^\/thread\/(\d+)$/, (m, p) => readThread(m[1], { sinceId: p.get("since") })],
+  ["GET", /^\/thread\/(\d+)$/, (m, p) => readThread(m[1], { sinceId: p.get("since"), editedAfter: p.get("edited_after") })],
   ["POST", /^\/thread$/, (m, p, b) => startThread({ title: b.title, body: b.body, sender: HUMAN, kind: "human" })],
   ["POST", /^\/thread\/(\d+)\/message$/, (m, p, b) => postMessage({ threadId: m[1], sender: HUMAN, kind: "human", body: b.body })],
+  ["PATCH", /^\/thread\/(\d+)\/message\/(\d+)$/, (m, p, b) => editMessage({ threadId: m[1], messageId: m[2], sender: HUMAN, body: b.body })],
   ["DELETE", /^\/thread\/(\d+)$/, m => deleteThread(m[1])],
   ["POST", /^\/agents$/, (m, p, b) => createAgent(b)],
   ["POST", /^\/agents\/(\d+)\/rotate$/, m => rotateAgent(Number(m[1]))],
