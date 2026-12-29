@@ -119,8 +119,8 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 // stage: [background, text]. Order here is the order of the columns.
 const STAGES = {
-  'Research':['#d3efd0','#1f4d1b'], 'Ideas':['#dfe3ee','#2f3950'], 'Title':['#e6dcf7','#47307a'], 'Thumbnail':['#f7dcec','#7a2656'],
-  'Scripting':['#f2c14b','#3d2c00'], 'Idea Bank':['#b8461b','#fff'], 'Start Production':['#cfe3fb','#173f70'], 'Production':['#2f6fc4','#fff'],
+  'Research':['#d3efd0','#1f4d1b'], 'Ideas':['#dfe3ee','#2f3950'], 'Idea Bank':['#b8461b','#fff'], 'Title':['#e6dcf7','#47307a'], 'Thumbnail':['#f7dcec','#7a2656'],
+  'Scripting':['#f2c14b','#3d2c00'], 'Start Production':['#cfe3fb','#173f70'], 'Production':['#2f6fc4','#fff'],
   'Creation In Progress':['#cdeef0','#0f4d52'], 'Render Failed':['#b8263a','#fff'], 'Editing':['#fbdcc0','#6b3608'],
   'Done':['#b5e0a5','#1f4513'], 'Live':['#2e7d32','#fff'], 'Tracking':['#dcd9cb','#3f3d30'],
   'Delete':['#5b5b57','#fff'],   // David drags cards here; a weekly check asks him before anything is removed. Nothing here deletes.
