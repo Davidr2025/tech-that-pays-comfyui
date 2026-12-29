@@ -1,13 +1,15 @@
 // Prompt Library (prompts.html): David's saved prompts, in the Supabase table prompt_library.
 //   GET  /api/prompts                         every prompt, newest change first
-//   POST /api/prompts {title, prompt, category, tags, notes}        add one
-//   POST /api/prompts {id, title, prompt, category, tags, notes}    save changes to one
+//   POST /api/prompts {title, section, description, prompt, model, notes}        add one
+//   POST /api/prompts {id, ...same fields}                                       save changes to one
+// section is one of SECTIONS (the table's check constraint holds the same list).
 // Nothing here deletes. The table has row security on and no policies, so only this server's secret key reaches it.
 import { requestIsAuthed } from "../lib/auth.js";
 import { sb, sbAll, supabaseReady } from "../lib/supabase.js";
 
 export const config = { runtime: "edge" };
 const TABLE = "prompt_library";
+const SECTIONS = ["Writing", "Business", "Productivity", "Coding", "Marketing"];
 
 export default async function handler(request) {
   if (!(await requestIsAuthed(request, process.env.SESSION_SECRET))) return json({ error: "Not signed in" }, 401);
@@ -41,12 +43,11 @@ function clean(p) {
   if (!prompt) return "The prompt text is empty";
   if (title.length > 200) return "The title is too long (200 characters at most)";
   if (prompt.length > 50000) return "The prompt is too long (50,000 characters at most)";
-  const tags = (Array.isArray(p.tags) ? p.tags : String(p.tags ?? "").split(","))
-    .map(t => String(t).trim().toLowerCase()).filter(Boolean).slice(0, 30);
+  if (!SECTIONS.includes(p.section)) return "Pick a section";
   return {
-    title, prompt,
-    category: String(p.category ?? "").trim().slice(0, 100) || null,
-    tags: [...new Set(tags.map(t => t.slice(0, 50)))],
+    title, prompt, section: p.section,
+    description: String(p.description ?? "").trim().slice(0, 500) || null,
+    model: String(p.model ?? "").trim().slice(0, 40) || null,
     notes: String(p.notes ?? "").trim().slice(0, 10000) || null
   };
 }

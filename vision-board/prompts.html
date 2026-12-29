@@ -8,71 +8,97 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/styles.css">
 <style>
-  .toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:16px}
-  .toolbar .search-input{flex:1;min-width:200px}
-  .toolbar select{padding:10px 12px;border:1.5px solid var(--border);border-radius:10px;font:inherit;font-size:14px;background:var(--surface);color:var(--ink)}
-  .tagbar{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
-  .tagchip{border:1px solid var(--border-strong);background:transparent;color:var(--ink-2);border-radius:999px;padding:4px 11px;font:inherit;font-size:12.5px;cursor:pointer}
-  .tagchip.on{background:var(--accent);border-color:var(--accent);color:#fff}
-  .ptext{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-size:12.5px;line-height:1.5;white-space:pre-wrap;
-    background:var(--paper);border:1px solid var(--border);border-radius:9px;padding:10px 12px;max-height:180px;overflow:auto;margin:0 0 10px;color:var(--ink)}
-  .pmeta{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:10px;font-size:12px;color:var(--muted)}
-  .ptag{background:var(--accent-soft);color:var(--accent-strong);border-radius:6px;padding:2px 8px;font-size:12px}
-  .pcat{font-weight:700;color:var(--accent);text-transform:uppercase;letter-spacing:.05em;font-size:11px}
-  .pnotes{font-size:12.5px;color:var(--ink-2);margin-bottom:10px;white-space:pre-wrap}
-  .pactions{display:flex;gap:8px}
-  .field textarea#fPrompt{min-height:220px;font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-size:12.5px}
-  .err{color:var(--blocked);font-size:13px;margin-top:8px}
-  .count{font-size:12.5px;color:var(--muted);margin-top:10px}
+  :root{--bg:#F2EFE8;--card:#FBF9F4;--ink:#1d1d1b;--ink-2:#5b5a55;--muted:#8a8880;--line:#1d1d1b;--soft:#d9d4c7;
+    --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:"Public Sans",system-ui,sans-serif;font-size:14px}
+  .wrap{max-width:1180px;margin:0 auto;padding:22px 24px 80px}
+  .back{display:inline-block;color:var(--ink-2);text-decoration:none;font-size:13px;margin-bottom:14px}
+  .back:hover{color:var(--ink)}
+  .head{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+  h1{font-family:Fraunces,Georgia,serif;font-weight:600;font-size:30px;margin:0}
+  .sub{color:var(--ink-2);margin-top:4px}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1.5px solid var(--line);border-radius:12px;
+    background:var(--card);color:var(--ink);font:600 13.5px "Public Sans",sans-serif;padding:9px 16px;cursor:pointer;
+    box-shadow:3px 3px 0 var(--line);transition:transform .08s,box-shadow .08s}
+  .btn:hover{transform:translate(-1px,-1px);box-shadow:4px 4px 0 var(--line)}
+  .btn:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--line)}
+  .btn.dark{background:var(--ink);color:#fff}
+  .btn svg{width:15px;height:15px}
+  .bar{display:flex;align-items:center;gap:14px;border:1.5px solid var(--line);border-radius:14px;background:var(--card);padding:4px 16px}
+  .bar input{flex:1;border:none;background:transparent;font:inherit;font-size:15px;padding:10px 0;color:var(--ink);min-width:0}
+  .bar input:focus{outline:none}
+  .bar:focus-within{box-shadow:3px 3px 0 var(--line)}
+  .count{color:var(--muted);font-size:13px;white-space:nowrap}
+  .sections{display:flex;gap:8px;overflow-x:auto;padding:16px 2px 6px;scrollbar-width:thin}
+  .sec{display:inline-flex;align-items:center;gap:8px;flex:none;border:1.5px solid var(--line);border-radius:999px;background:transparent;
+    font:600 13px "Public Sans",sans-serif;color:var(--ink);padding:7px 14px;cursor:pointer}
+  .sec.on{background:var(--ink);color:#fff}
+  .sec .n{font-weight:500;opacity:.6}
+  .sq{width:10px;height:10px;border-radius:2px;flex:none;border:1px solid rgba(0,0,0,.25)}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(330px,100%),1fr));margin-top:16px;
+    border-top:1.5px solid var(--line);border-left:1.5px solid var(--line)}
+  .card{display:flex;flex-direction:column;padding:20px;border-right:1.5px solid var(--line);border-bottom:1.5px solid var(--line);background:var(--card)}
+  .ctop{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;min-height:22px}
+  .csec{display:inline-flex;align-items:center;gap:7px;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-2)}
+  .model{font-size:10.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);border:1px solid var(--soft);border-radius:6px;padding:2px 7px}
+  .card h3{font-size:17px;font-weight:700;margin:0 0 6px;line-height:1.3}
+  .desc{color:var(--ink-2);font-size:13px;line-height:1.45;margin:0 0 12px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.9em}
+  .ptext{position:relative;font-family:var(--mono);font-size:12px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;
+    border:1.5px solid var(--line);border-radius:12px;padding:12px 14px;margin:0 0 14px;height:140px;overflow:hidden;background:#fff;color:var(--ink)}
+  .ptext::after{content:"";position:absolute;left:0;right:0;bottom:0;height:56px;background:linear-gradient(transparent,#fff)}
+  .cbot{display:flex;gap:8px;margin-top:auto}
+  .cbot .copy{flex:1}
+  .empty{grid-column:1/-1;padding:40px 24px;text-align:center;color:var(--ink-2);border-right:1.5px solid var(--line);border-bottom:1.5px solid var(--line);background:var(--card)}
+  .overlay{position:fixed;inset:0;background:rgba(29,29,27,.35);display:flex;align-items:center;justify-content:center;padding:16px;z-index:10}
+  .overlay.hidden{display:none}
+  .modal{width:100%;max-width:620px;max-height:92vh;overflow-y:auto;background:var(--bg);border:1.5px solid var(--line);border-radius:16px;padding:24px;box-shadow:6px 6px 0 var(--line)}
+  .modal h2{font-family:Fraunces,Georgia,serif;font-weight:600;font-size:21px;margin:0 0 16px}
+  .field{margin-bottom:13px}
+  .field label{display:block;font-size:12px;font-weight:700;color:var(--ink-2);margin-bottom:5px}
+  .field input,.field textarea,.field select{width:100%;border:1.5px solid var(--line);border-radius:10px;background:#fff;font:inherit;font-size:14px;padding:9px 11px;color:var(--ink)}
+  .field textarea{resize:vertical;min-height:60px}
+  #fPrompt{min-height:220px;font-family:var(--mono);font-size:12.5px}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .actions{display:flex;justify-content:flex-end;gap:10px;margin-top:18px}
+  .err{color:#b8263a;font-size:13px;min-height:1em}
+  @media (max-width:560px){.row{grid-template-columns:1fr} h1{font-size:25px}}
+  @media (prefers-reduced-motion:reduce){.btn{transition:none}}
 </style>
 </head>
 <body>
-<div class="shell">
-  <nav class="sidebar">
-    <div class="brand"><span class="icon">📝</span>Prompt Library</div>
-    <div class="brand-sub">Your saved prompts</div>
-    <ul class="navlinks">
-      <li><a href="/board.html">← Vision Board</a></li>
-    </ul>
-    <div class="sidebar-footer"><div class="signed-in">Signed in as David</div></div>
-  </nav>
-
-  <main>
-    <div class="topbar">
-      <div class="topbar-top">
-        <div>
-          <h1>Prompt Library</h1>
-          <div class="date">Prompts you want to reuse. Copy one with a click.</div>
-        </div>
-        <button class="btn btn-primary" id="addBtn">+ Add prompt</button>
-      </div>
-      <div class="toolbar">
-        <input class="search-input" id="q" type="search" placeholder="Search titles, prompts and notes" aria-label="Search prompts">
-        <select id="cat" aria-label="Category"><option value="">All categories</option></select>
-      </div>
-      <div class="tagbar" id="tags"></div>
-      <div class="count" id="count"></div>
-    </div>
-    <div class="card-grid" id="grid"></div>
-  </main>
+<div class="wrap">
+  <a class="back" href="/board.html">← Vision Board</a>
+  <div class="head">
+    <div><h1>Prompt Library</h1><div class="sub">Good prompts you want to keep, by section.</div></div>
+    <button class="btn dark" id="addBtn">+ Add prompt</button>
+  </div>
+  <label class="bar">
+    <input id="q" type="search" placeholder="Search prompts..." aria-label="Search prompts">
+    <span class="count" id="count"></span>
+  </label>
+  <div class="sections" id="sections" role="tablist" aria-label="Sections"></div>
+  <div class="grid" id="grid"></div>
 </div>
 
-<div class="modal-overlay hidden" id="modal" role="dialog" aria-modal="true" aria-labelledby="mTitle">
+<div class="overlay hidden" id="modal" role="dialog" aria-modal="true" aria-labelledby="mTitle">
   <form class="modal" id="form">
-    <h3 id="mTitle">Add prompt</h3>
-    <div class="field"><label for="fTitle">Title</label><input id="fTitle" maxlength="200" required></div>
-    <div class="field"><label for="fPrompt">Prompt</label><textarea id="fPrompt" required></textarea></div>
-    <div class="field-row">
-      <div class="field"><label for="fCat">Category</label><input id="fCat" list="catList" maxlength="100"><datalist id="catList"></datalist></div>
-      <div class="field"><label for="fTags">Tags (comma separated)</label><input id="fTags"></div>
+    <h2 id="mTitle">Add prompt</h2>
+    <div class="row">
+      <div class="field"><label for="fTitle">Title</label><input id="fTitle" maxlength="200" required></div>
+      <div class="field"><label for="fSection">Section</label><select id="fSection" required></select></div>
     </div>
-    <div class="field"><label for="fNotes">Notes</label><textarea id="fNotes"></textarea></div>
+    <div class="field"><label for="fDesc">Short description</label><input id="fDesc" maxlength="500" placeholder="What it does, in a line"></div>
+    <div class="field"><label for="fPrompt">Prompt</label><textarea id="fPrompt" required></textarea></div>
+    <div class="row">
+      <div class="field"><label for="fModel">Works with (optional)</label><input id="fModel" maxlength="40" placeholder="e.g. Any LLM, Claude"></div>
+      <div class="field"><label for="fNotes">Notes (optional)</label><input id="fNotes" placeholder="Where you found it, tips"></div>
+    </div>
     <div class="err" id="fErr"></div>
-    <div class="modal-actions">
-      <button type="button" class="btn btn-ghost" id="cancel">Cancel</button>
-      <button type="submit" class="btn btn-primary" id="save">Save</button>
+    <div class="actions">
+      <button type="button" class="btn" id="cancel">Cancel</button>
+      <button type="submit" class="btn dark" id="save">Save</button>
     </div>
   </form>
 </div>
@@ -80,7 +106,11 @@
 <script>
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let prompts = [], activeTags = new Set(), editing = null, loadError = '';
+// Same list as api/prompts.js and the table's check constraint.
+const SECTIONS = { Writing: '#f5b83d', Business: '#3b82f6', Productivity: '#22a06b', Coding: '#8b5cf6', Marketing: '#ef5b5b' };
+const COPY_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>';
+let prompts = [], section = 'All', editing = null, loadError = '';
+$('fSection').innerHTML = Object.keys(SECTIONS).map(s => `<option>${s}</option>`).join('');
 
 async function load() {
   try {
@@ -93,50 +123,49 @@ async function load() {
 }
 
 function render() {
-  const cats = [...new Set(prompts.map(p => p.category).filter(Boolean))].sort();
-  const curCat = $('cat').value;
-  $('cat').innerHTML = '<option value="">All categories</option>' + cats.map(c => `<option ${c === curCat ? 'selected' : ''}>${esc(c)}</option>`).join('');
-  $('catList').innerHTML = cats.map(c => `<option value="${esc(c)}">`).join('');
-  const allTags = [...new Set(prompts.flatMap(p => p.tags || []))].sort();
-  activeTags = new Set([...activeTags].filter(t => allTags.includes(t)));
-  $('tags').innerHTML = allTags.map(t => `<button class="tagchip ${activeTags.has(t) ? 'on' : ''}" data-tag="${esc(t)}" aria-pressed="${activeTags.has(t)}">#${esc(t)}</button>`).join('');
-
+  const n = s => s === 'All' ? prompts.length : prompts.filter(p => p.section === s).length;
+  $('sections').innerHTML = ['All', ...Object.keys(SECTIONS)].map(s =>
+    `<button class="sec ${s === section ? 'on' : ''}" role="tab" aria-selected="${s === section}" data-sec="${s}">` +
+    `${s === 'All' ? '' : `<span class="sq" style="background:${SECTIONS[s]}"></span>`}${s} <span class="n">${n(s)}</span></button>`).join('');
+  $('q').placeholder = `Search ${prompts.length} prompt${prompts.length === 1 ? '' : 's'}...`;
   if (loadError) { $('grid').innerHTML = `<div class="empty">${esc(loadError)}</div>`; $('count').textContent = ''; return; }
-  const q = $('q').value.trim().toLowerCase(), cat = $('cat').value;
-  const shown = prompts.filter(p =>
-    (!cat || p.category === cat) &&
-    [...activeTags].every(t => (p.tags || []).includes(t)) &&
-    (!q || [p.title, p.prompt, p.notes, p.category, ...(p.tags || [])].some(v => String(v ?? '').toLowerCase().includes(q))));
-  $('count').textContent = prompts.length ? `${shown.length} of ${prompts.length} prompt${prompts.length === 1 ? '' : 's'}` : '';
+  const q = $('q').value.trim().toLowerCase();
+  const shown = prompts.filter(p => (section === 'All' || p.section === section) &&
+    (!q || [p.title, p.description, p.prompt, p.notes, p.model, p.section].some(v => String(v ?? '').toLowerCase().includes(q))));
+  $('count').textContent = `${shown.length} prompt${shown.length === 1 ? '' : 's'}`;
   $('grid').innerHTML = !prompts.length
     ? '<div class="empty">No prompts yet. Click <b>+ Add prompt</b> to save your first one.</div>'
-    : !shown.length ? '<div class="empty">No prompt matches that search.</div>'
+    : !shown.length ? `<div class="empty">No prompts${section === 'All' ? '' : ` in ${esc(section)}`}${q ? ' match that search' : ' yet'}.</div>`
     : shown.map(p => `
-      <div class="pcard status-active">
-        <div class="pcard-top"><h3>${esc(p.title)}</h3></div>
-        <div class="pmeta">${p.category ? `<span class="pcat">${esc(p.category)}</span>` : ''}${(p.tags || []).map(t => `<span class="ptag">#${esc(t)}</span>`).join('')}</div>
-        <pre class="ptext">${esc(p.prompt)}</pre>
-        ${p.notes ? `<div class="pnotes">${esc(p.notes)}</div>` : ''}
-        <div class="pactions">
-          <button class="btn btn-primary btn-sm" data-copy="${p.id}">Copy</button>
-          <button class="btn btn-ghost btn-sm" data-edit="${p.id}">Edit</button>
+      <article class="card">
+        <div class="ctop">
+          <span class="csec"><span class="sq" style="background:${SECTIONS[p.section] || '#ccc'}"></span>${esc(p.section)}</span>
+          ${p.model ? `<span class="model">${esc(p.model)}</span>` : ''}
         </div>
-      </div>`).join('');
+        <h3>${esc(p.title)}</h3>
+        <p class="desc">${esc(p.description || p.notes || '')}</p>
+        <pre class="ptext">${esc(p.prompt)}</pre>
+        <div class="cbot">
+          <button class="btn copy" data-copy="${p.id}">${COPY_ICON}<span>Copy prompt</span></button>
+          <button class="btn" data-edit="${p.id}" aria-label="Edit ${esc(p.title)}">Edit</button>
+        </div>
+      </article>`).join('');
 }
 
 function openForm(p) {
   editing = p || null;
   $('mTitle').textContent = p ? 'Edit prompt' : 'Add prompt';
-  $('fTitle').value = p?.title || ''; $('fPrompt').value = p?.prompt || '';
-  $('fCat').value = p?.category || ''; $('fTags').value = (p?.tags || []).join(', ');
-  $('fNotes').value = p?.notes || ''; $('fErr').textContent = '';
+  $('fTitle').value = p?.title || ''; $('fSection').value = p?.section || (section !== 'All' ? section : 'Writing');
+  $('fDesc').value = p?.description || ''; $('fPrompt').value = p?.prompt || '';
+  $('fModel').value = p?.model || ''; $('fNotes').value = p?.notes || ''; $('fErr').textContent = '';
   $('modal').classList.remove('hidden'); $('fTitle').focus();
 }
 const closeForm = () => $('modal').classList.add('hidden');
 
 $('form').addEventListener('submit', async e => {
   e.preventDefault();
-  const body = { title: $('fTitle').value, prompt: $('fPrompt').value, category: $('fCat').value, tags: $('fTags').value, notes: $('fNotes').value };
+  const body = { title: $('fTitle').value, section: $('fSection').value, description: $('fDesc').value,
+    prompt: $('fPrompt').value, model: $('fModel').value, notes: $('fNotes').value };
   if (editing) body.id = editing.id;
   $('save').disabled = true; $('fErr').textContent = '';
   try {
@@ -153,20 +182,16 @@ $('grid').addEventListener('click', async e => {
   const c = e.target.closest('[data-copy]'), ed = e.target.closest('[data-edit]');
   if (ed) return openForm(prompts.find(p => String(p.id) === ed.dataset.edit));
   if (!c) return;
-  const p = prompts.find(x => String(x.id) === c.dataset.copy);
-  try { await navigator.clipboard.writeText(p.prompt); c.textContent = 'Copied ✓'; }
+  const p = prompts.find(x => String(x.id) === c.dataset.copy), label = c.querySelector('span');
+  try { await navigator.clipboard.writeText(p.prompt); label.textContent = 'Copied ✓'; }
   catch {   // older browsers, or no clipboard permission
     const t = Object.assign(document.createElement('textarea'), { value: p.prompt }); document.body.append(t); t.select();
-    c.textContent = document.execCommand('copy') ? 'Copied ✓' : 'Copy failed'; t.remove();
+    label.textContent = document.execCommand('copy') ? 'Copied ✓' : 'Copy failed'; t.remove();
   }
-  setTimeout(() => { c.textContent = 'Copy'; }, 1500);
+  setTimeout(() => { label.textContent = 'Copy prompt'; }, 1500);
 });
-$('tags').addEventListener('click', e => {
-  const b = e.target.closest('[data-tag]'); if (!b) return;
-  activeTags.has(b.dataset.tag) ? activeTags.delete(b.dataset.tag) : activeTags.add(b.dataset.tag); render();
-});
+$('sections').addEventListener('click', e => { const b = e.target.closest('[data-sec]'); if (b) { section = b.dataset.sec; render(); } });
 $('q').addEventListener('input', render);
-$('cat').addEventListener('change', render);
 $('addBtn').addEventListener('click', () => openForm());
 $('cancel').addEventListener('click', closeForm);
 $('modal').addEventListener('click', e => { if (e.target === $('modal')) closeForm(); });
