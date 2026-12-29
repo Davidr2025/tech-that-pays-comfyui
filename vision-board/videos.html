@@ -123,6 +123,7 @@ const STAGES = {
   'Scripting':['#f2c14b','#3d2c00'], 'Idea Bank':['#b8461b','#fff'], 'Start Production':['#cfe3fb','#173f70'], 'Production':['#2f6fc4','#fff'],
   'Creation In Progress':['#cdeef0','#0f4d52'], 'Render Failed':['#b8263a','#fff'], 'Editing':['#fbdcc0','#6b3608'],
   'Done':['#b5e0a5','#1f4513'], 'Live':['#2e7d32','#fff'], 'Tracking':['#dcd9cb','#3f3d30'],
+  'Delete':['#5b5b57','#fff'],   // David drags cards here; a weekly check asks him before anything is removed. Nothing here deletes.
 };
 const pill = s => { const [b, f] = STAGES[s] || ['#e4e4df', '#33352e']; return `<span class="stage" style="--bg:${b};--fg:${f}">${esc(s)}</span>`; };
 const day = d => d ? new Date(d + 'T12:00').toLocaleDateString(undefined, {month:'short', day:'numeric', year:'numeric'}) : '';
