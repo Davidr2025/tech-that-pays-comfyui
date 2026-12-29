@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Prompt Library</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/styles.css">
+<style>
+  .toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:16px}
+  .toolbar .search-input{flex:1;min-width:200px}
+  .toolbar select{padding:10px 12px;border:1.5px solid var(--border);border-radius:10px;font:inherit;font-size:14px;background:var(--surface);color:var(--ink)}
+  .tagbar{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+  .tagchip{border:1px solid var(--border-strong);background:transparent;color:var(--ink-2);border-radius:999px;padding:4px 11px;font:inherit;font-size:12.5px;cursor:pointer}
+  .tagchip.on{background:var(--accent);border-color:var(--accent);color:#fff}
+  .ptext{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-size:12.5px;line-height:1.5;white-space:pre-wrap;
+    background:var(--paper);border:1px solid var(--border);border-radius:9px;padding:10px 12px;max-height:180px;overflow:auto;margin:0 0 10px;color:var(--ink)}
+  .pmeta{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:10px;font-size:12px;color:var(--muted)}
+  .ptag{background:var(--accent-soft);color:var(--accent-strong);border-radius:6px;padding:2px 8px;font-size:12px}
+  .pcat{font-weight:700;color:var(--accent);text-transform:uppercase;letter-spacing:.05em;font-size:11px}
+  .pnotes{font-size:12.5px;color:var(--ink-2);margin-bottom:10px;white-space:pre-wrap}
+  .pactions{display:flex;gap:8px}
+  .field textarea#fPrompt{min-height:220px;font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-size:12.5px}
+  .err{color:var(--blocked);font-size:13px;margin-top:8px}
+  .count{font-size:12.5px;color:var(--muted);margin-top:10px}
+</style>
+</head>
+<body>
+<div class="shell">
+  <nav class="sidebar">
+    <div class="brand"><span class="icon">📝</span>Prompt Library</div>
+    <div class="brand-sub">Your saved prompts</div>
+    <ul class="navlinks">
+      <li><a href="/board.html">← Vision Board</a></li>
+    </ul>
+    <div class="sidebar-footer"><div class="signed-in">Signed in as David</div></div>
+  </nav>
+
+  <main>
+    <div class="topbar">
+      <div class="topbar-top">
+        <div>
+          <h1>Prompt Library</h1>
+          <div class="date">Prompts you want to reuse. Copy one with a click.</div>
+        </div>
+        <button class="btn btn-primary" id="addBtn">+ Add prompt</button>
+      </div>
+      <div class="toolbar">
+        <input class="search-input" id="q" type="search" placeholder="Search titles, prompts and notes" aria-label="Search prompts">
+        <select id="cat" aria-label="Category"><option value="">All categories</option></select>
+      </div>
+      <div class="tagbar" id="tags"></div>
+      <div class="count" id="count"></div>
+    </div>
+    <div class="card-grid" id="grid"></div>
+  </main>
+</div>
+
+<div class="modal-overlay hidden" id="modal" role="dialog" aria-modal="true" aria-labelledby="mTitle">
+  <form class="modal" id="form">
+    <h3 id="mTitle">Add prompt</h3>
+    <div class="field"><label for="fTitle">Title</label><input id="fTitle" maxlength="200" required></div>
+    <div class="field"><label for="fPrompt">Prompt</label><textarea id="fPrompt" required></textarea></div>
+    <div class="field-row">
+      <div class="field"><label for="fCat">Category</label><input id="fCat" list="catList" maxlength="100"><datalist id="catList"></datalist></div>
+      <div class="field"><label for="fTags">Tags (comma separated)</label><input id="fTags"></div>
+    </div>
+    <div class="field"><label for="fNotes">Notes</label><textarea id="fNotes"></textarea></div>
+    <div class="err" id="fErr"></div>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-ghost" id="cancel">Cancel</button>
+      <button type="submit" class="btn btn-primary" id="save">Save</button>
+    </div>
+  </form>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let prompts = [], activeTags = new Set(), editing = null, loadError = '';
+
+async function load() {
+  try {
+    const r = await fetch('/api/prompts', { cache: 'no-store' });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || 'Could not load prompts');
+    prompts = d.prompts; loadError = '';
+  } catch (e) { loadError = e.message; }
+  render();
+}
+
+function render() {
+  const cats = [...new Set(prompts.map(p => p.category).filter(Boolean))].sort();
+  const curCat = $('cat').value;
+  $('cat').innerHTML = '<option value="">All categories</option>' + cats.map(c => `<option ${c === curCat ? 'selected' : ''}>${esc(c)}</option>`).join('');
+  $('catList').innerHTML = cats.map(c => `<option value="${esc(c)}">`).join('');
+  const allTags = [...new Set(prompts.flatMap(p => p.tags || []))].sort();
+  activeTags = new Set([...activeTags].filter(t => allTags.includes(t)));
+  $('tags').innerHTML = allTags.map(t => `<button class="tagchip ${activeTags.has(t) ? 'on' : ''}" data-tag="${esc(t)}" aria-pressed="${activeTags.has(t)}">#${esc(t)}</button>`).join('');
+
+  if (loadError) { $('grid').innerHTML = `<div class="empty">${esc(loadError)}</div>`; $('count').textContent = ''; return; }
+  const q = $('q').value.trim().toLowerCase(), cat = $('cat').value;
+  const shown = prompts.filter(p =>
+    (!cat || p.category === cat) &&
+    [...activeTags].every(t => (p.tags || []).includes(t)) &&
+    (!q || [p.title, p.prompt, p.notes, p.category, ...(p.tags || [])].some(v => String(v ?? '').toLowerCase().includes(q))));
+  $('count').textContent = prompts.length ? `${shown.length} of ${prompts.length} prompt${prompts.length === 1 ? '' : 's'}` : '';
+  $('grid').innerHTML = !prompts.length
+    ? '<div class="empty">No prompts yet. Click <b>+ Add prompt</b> to save your first one.</div>'
+    : !shown.length ? '<div class="empty">No prompt matches that search.</div>'
+    : shown.map(p => `
+      <div class="pcard status-active">
+        <div class="pcard-top"><h3>${esc(p.title)}</h3></div>
+        <div class="pmeta">${p.category ? `<span class="pcat">${esc(p.category)}</span>` : ''}${(p.tags || []).map(t => `<span class="ptag">#${esc(t)}</span>`).join('')}</div>
+        <pre class="ptext">${esc(p.prompt)}</pre>
+        ${p.notes ? `<div class="pnotes">${esc(p.notes)}</div>` : ''}
+        <div class="pactions">
+          <button class="btn btn-primary btn-sm" data-copy="${p.id}">Copy</button>
+          <button class="btn btn-ghost btn-sm" data-edit="${p.id}">Edit</button>
+        </div>
+      </div>`).join('');
+}
+
+function openForm(p) {
+  editing = p || null;
+  $('mTitle').textContent = p ? 'Edit prompt' : 'Add prompt';
+  $('fTitle').value = p?.title || ''; $('fPrompt').value = p?.prompt || '';
+  $('fCat').value = p?.category || ''; $('fTags').value = (p?.tags || []).join(', ');
+  $('fNotes').value = p?.notes || ''; $('fErr').textContent = '';
+  $('modal').classList.remove('hidden'); $('fTitle').focus();
+}
+const closeForm = () => $('modal').classList.add('hidden');
+
+$('form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const body = { title: $('fTitle').value, prompt: $('fPrompt').value, category: $('fCat').value, tags: $('fTags').value, notes: $('fNotes').value };
+  if (editing) body.id = editing.id;
+  $('save').disabled = true; $('fErr').textContent = '';
+  try {
+    const r = await fetch('/api/prompts', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || 'Could not save');
+    prompts = [d, ...prompts.filter(p => p.id !== d.id)];
+    closeForm(); render();
+  } catch (err) { $('fErr').textContent = err.message; }
+  finally { $('save').disabled = false; }
+});
+
+$('grid').addEventListener('click', async e => {
+  const c = e.target.closest('[data-copy]'), ed = e.target.closest('[data-edit]');
+  if (ed) return openForm(prompts.find(p => String(p.id) === ed.dataset.edit));
+  if (!c) return;
+  const p = prompts.find(x => String(x.id) === c.dataset.copy);
+  try { await navigator.clipboard.writeText(p.prompt); c.textContent = 'Copied ✓'; }
+  catch {   // older browsers, or no clipboard permission
+    const t = Object.assign(document.createElement('textarea'), { value: p.prompt }); document.body.append(t); t.select();
+    c.textContent = document.execCommand('copy') ? 'Copied ✓' : 'Copy failed'; t.remove();
+  }
+  setTimeout(() => { c.textContent = 'Copy'; }, 1500);
+});
+$('tags').addEventListener('click', e => {
+  const b = e.target.closest('[data-tag]'); if (!b) return;
+  activeTags.has(b.dataset.tag) ? activeTags.delete(b.dataset.tag) : activeTags.add(b.dataset.tag); render();
+});
+$('q').addEventListener('input', render);
+$('cat').addEventListener('change', render);
+$('addBtn').addEventListener('click', () => openForm());
+$('cancel').addEventListener('click', closeForm);
+$('modal').addEventListener('click', e => { if (e.target === $('modal')) closeForm(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeForm(); });
+load();
+</script>
+</body>
+</html>
