@@ -15,7 +15,7 @@ import { storeFor, isRecordId } from "./store.js";
 
 const LONG_FORMAT = "16:9";                      // the Render tab covers the two long-form tables for now
 const CHANNEL_NAME = { tblLeJUl8iwpcpDXq: "Tech That Pays", tbl88nDLHsYQaQjzs: "Limitless Mortgages" };
-const RENDER_STAGES = ["Scripting", "Script Bank", "Start Production", "Creation In Progress", "Render Failed", "Done"];
+const RENDER_STAGES = ["Scripting", "Start Production", "Creation In Progress", "Render Failed", "Done"];
 const FIELDS = ["Video Title", "Stage", "Script JSON", "Approved", "Final Video URL", "reference_image", "Date Added",
   "Final Thumbnail URL", "Thumbnail Concept 1", "Render Cost USD"];
 const CLIP_COST = 0.25;          // produce_video.py ENDPOINT_COST_PER_CLIP

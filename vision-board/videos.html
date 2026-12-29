@@ -120,7 +120,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 // stage: [background, text]. Order here is the order of the columns.
 const STAGES = {
   'Research':['#d3efd0','#1f4d1b'], 'Ideas':['#dfe3ee','#2f3950'], 'Title':['#e6dcf7','#47307a'], 'Thumbnail':['#f7dcec','#7a2656'],
-  'Scripting':['#f2c14b','#3d2c00'], 'Script Bank':['#b8461b','#fff'], 'Start Production':['#cfe3fb','#173f70'], 'Production':['#2f6fc4','#fff'],
+  'Scripting':['#f2c14b','#3d2c00'], 'Idea Bank':['#b8461b','#fff'], 'Start Production':['#cfe3fb','#173f70'], 'Production':['#2f6fc4','#fff'],
   'Creation In Progress':['#cdeef0','#0f4d52'], 'Render Failed':['#b8263a','#fff'], 'Editing':['#fbdcc0','#6b3608'],
   'Done':['#b5e0a5','#1f4513'], 'Live':['#2e7d32','#fff'], 'Tracking':['#dcd9cb','#3f3d30'],
 };
@@ -228,7 +228,7 @@ async function startRender(v) {
     const r = board.videos.find(x => x.id === id);
     if (r?.job && ['preparing', 'queued', 'rendering'].includes(r.job.status)) return stop('This video is already waiting to render or rendering.');
     if (!v.has_script) return stop('This video has no script yet. Use Script it on the Ideas board in YouTube Research first.');
-    if (!r) return stop(v.stage === 'Done' ? 'This video is already done. To render it again, move it to Script Bank first.' : 'Move this video to Scripting or Script Bank first, then start the render.');
+    if (!r) return stop(v.stage === 'Done' ? 'This video is already done. To render it again, move it to Scripting first.' : 'Move this video to Scripting first, then start the render.');
     if (r.script_error) return stop(`The script can't be used: ${r.script_error}.`);
     if (!board.outfits.length) return stop('There are no outfits for this channel yet. Add one in YouTube Research, Render tab.');
     const pick = (board.outfits.find(o => o.default) || board.outfits[0]).id, ahead = board.queue.length;

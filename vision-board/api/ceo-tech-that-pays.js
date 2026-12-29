@@ -9,7 +9,7 @@ import { channelFor } from "../lib/yt/pipeline.js";
 export const config = { runtime: "edge" };
 
 const TABLE_ID = "tblLeJUl8iwpcpDXq"; // how the render queue names this channel's long-form videos
-const WAITING = new Set(["Scripting", "Script Bank", "Start Production"]);
+const WAITING = new Set(["Scripting", "Start Production"]);
 const cents = n => Math.round(n * 100) / 100;
 
 export default async function handler(request) {

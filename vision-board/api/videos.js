@@ -12,7 +12,7 @@ import { VIDEO_TABLES, isRecordId, idFilter } from "../lib/yt/store.js";
 export const config = { runtime: "edge" };
 
 const TABLES = Object.fromEntries(Object.values(VIDEO_TABLES).map(t => [t.slug, t.table]));
-const STAGES = ["Research", "Ideas", "Title", "Thumbnail", "Scripting", "Script Bank", "Production", "Render Failed", "Editing", "Done", "Live", "Tracking"];
+const STAGES = ["Research", "Ideas", "Title", "Thumbnail", "Scripting", "Idea Bank", "Production", "Render Failed", "Editing", "Done", "Live", "Tracking"];
 const CARD = [
   "id", "airtable_record_id", "video_title", "working_title", "stage", "format", "is_test", "approved", "date_added", "niche", "keywords",
   "idea_score", "final_video_url", "youtube_url", "script_scene:script_json->segments->0->>script"

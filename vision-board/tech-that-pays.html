@@ -63,7 +63,7 @@
 </div>
 
 <script>
-  const STAGES = ['Research', 'Ideas', 'Title', 'Thumbnail', 'Scripting', 'Script Bank', 'Start Production', 'Production', 'Creation In Progress', 'Render Failed', 'Editing', 'Done', 'Live', 'Tracking'];
+  const STAGES = ['Research', 'Ideas', 'Title', 'Thumbnail', 'Scripting', 'Idea Bank', 'Start Production', 'Production', 'Creation In Progress', 'Render Failed', 'Editing', 'Done', 'Live', 'Tracking'];
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const money = n => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(n || 0);

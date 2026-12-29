@@ -1094,7 +1094,7 @@ function renderTabHtml() {
     ${active.length ? `<div class="sec"><h3>Rendering and recent</h3></div><div class="ideas" style="padding-bottom:0">${active.map(renderCard).join('')}</div>` : ''}
     <div class="sec"><h3>Ready to render <span class="ct">${ready.length}</span></h3></div>
     <div class="ideas" style="padding-bottom:0">${ready.length ? ready.map(renderCard).join('')
-      : `<div class="empty"><b>No scripted videos waiting</b><div>Use <b>Script it</b> on the Ideas board. Videos at Scripting, Script Bank, Start Production or Render Failed show here.</div></div>`}</div>
+      : `<div class="empty"><b>No scripted videos waiting</b><div>Use <b>Script it</b> on the Ideas board. Videos at Scripting, Start Production or Render Failed show here.</div></div>`}</div>
     ${outfitsSection(d)}`;
 }
 
