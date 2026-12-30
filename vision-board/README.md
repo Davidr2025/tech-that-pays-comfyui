@@ -70,6 +70,18 @@ videos from channels he follows, trending title phrases, his own videos vs the o
   `Authorization: Bearer $CONTENT_MACHINE_TOKEN`, which only reaches the production-queue / transcript routes.
   When YouTube blocks caption downloads from Vercel, requests queue in `yt_transcript_requests` and the PC fills them.
 - **Env vars:** `DATABASE_URL` (added by the Neon integration), `YOUTUBE_API_KEY`, `CONTENT_MACHINE_TOKEN`.
+- **Thumbnails tab** (`lib/yt/thumbs.js`): shows the concepts the `/thumbnail` skill saved on each video
+  (`thumbnail_concept_1..3`) and their VidIQ scores (`thumbnail_concept_scores`, e.g. `{"1": 82}`; blank = not scored,
+  never guessed). **Make final** (YouTube 1280×720, or 4K for ads) queues a row in Neon `yt_thumb_jobs`; nothing on
+  Vercel calls kie.ai. The Content Machine helper on the VPS runs it, like the outfit maker:
+  - `GET /api/yt?r=/thumbs/next` (bearer token) claims the oldest job: `{job: {id, size, width, height, aspect_ratio: "16:9",
+    resolution: "1K"|"4K", prompt, image_urls: [concept, headshot]}}` or `{job: null}`. The headshot is the channel's
+    `avatars` row with `purpose = thumbnail`, as a 1-hour signed link. A job claimed and not finished in 15 min is re-queued.
+  - The helper runs kie.ai (an image-edit model that takes reference images, at the job's size) with the key it holds.
+  - `POST /api/yt?r=/thumbs/jobs/<id>/done` with `{result_url, credits}` on success or `{error, credits}` on failure.
+    The server downloads `result_url` at once (kie.ai links expire) into the private Supabase bucket `thumbnails`
+    (`<video table>/<record id>/<job>-<size>.<ext>`), and the gallery serves it with 6-hour signed links.
+  - `credits` is what kie.ai charged; the page shows the last real charge per size before David confirms the next one.
 
 ## Coworker Rooms (`/rooms.html`)
 

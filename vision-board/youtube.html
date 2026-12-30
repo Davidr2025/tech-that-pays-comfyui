@@ -146,6 +146,10 @@ input[type=range]{width:100%;accent-color:var(--acc);height:20px;margin:0}
 .sec{padding:22px 28px 4px;display:flex;gap:10px;align-items:center;flex-wrap:wrap} .sec h3{margin:0;font-size:15px;flex:1}
 .zoom{position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:40;display:grid;place-items:center;cursor:zoom-out} .zoom img{max-width:94vw;max-height:92vh;border-radius:8px}
 @media (max-width:700px){.rcard{grid-template-columns:1fr}.rcard .av{width:100%}.sec{padding:18px 16px 4px}}
+.tvid{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;margin:12px 28px 0}
+.tvid .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px} .tvid .row b{flex:1;min-width:200px}
+.tscore{font-weight:700} .tscore.none{font-weight:400;color:var(--faint)}
+@media (max-width:700px){.tvid{margin:12px 16px 0}}
 .ihead{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:14px 28px 0;color:var(--mut);font-size:13px}
 .ihead select{width:auto}
 .idea{display:grid;grid-template-columns:260px 1fr;gap:18px;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:14px;box-shadow:var(--shadow)}
@@ -318,6 +322,7 @@ const I = {
   link:'<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>',
   film:'<rect x="2" y="4" width="20" height="16" rx="2"/><path d="M7 4v16M17 4v16M2 9h5M2 15h5M17 9h5M17 15h5"/>',
   shirt:'<path d="M8 3l4 3 4-3 5 3-2 5-3-1v11H8V10l-3 1-2-5z"/>',
+  image:'<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="M21 15l-5-5L5 21"/>',
   play:'<path d="M6 4l14 8-14 8z"/>', up:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/>',
   bulb:'<path d="M9 18h6M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.3h6c0-1 .4-1.8 1-2.3A7 7 0 0 0 12 2z"/>',
   clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', check:'<path d="M20 6L9 17l-5-5"/>',
@@ -423,6 +428,7 @@ async function loadTab() {
     else if (st.tab === 'myvideos') { st.my = await api(`/workspaces/${w.id}/myvideos`); if (st.my.refresh) setTimeout(() => refreshIds(st.my.refresh, 'Pulling your videos'), 50); }
     else if (st.tab === 'board') st.board = await api(`/workspaces/${w.id}/board`);
     else if (st.tab === 'render') st.rend = await api(`/workspaces/${w.id}/render`);
+    else if (st.tab === 'thumbs') { st.thumbs = await api(`/workspaces/${w.id}/thumbs`); setTimeout(thumbPoll); }
     else if (st.tab === 'ideas') st.ideas = await api(`/workspaces/${w.id}/ideas${st.ideaDay ? '?day=' + st.ideaDay : ''}`);
     else if (st.tab === 'production') st.prod = (await api(`/production?workspace=${w.id}`)).items;
     else { const r = await api(`/workspaces/${w.id}/videos?days=90`); st.videos = r.videos; st.transcripts = new Set(r.has_transcript); }
@@ -505,6 +511,7 @@ function render() {
       ${tabBtn('ideas', 'bulb', "Today's ideas", st.ideas && st.ideas.day === st.ideas.today ? st.ideas.items.filter(i => i.status === 'ready').length || undefined : undefined)}
       ${tabBtn('board', 'board', 'Ideas board', st.board ? st.board.items.length : undefined)}
       ${tabBtn('render', 'film', 'Render', st.rend ? st.rend.queue.length || undefined : undefined)}
+      ${tabBtn('thumbs', 'image', 'Thumbnails', st.thumbs ? st.thumbs.videos.length || undefined : undefined)}
       ${tabBtn('explode', 'fire', 'About to explode', c.explode)}
       ${tabBtn('outliers', 'trend', 'Proven outliers', c.outliers)}
       ${tabBtn('trends', 'hash', 'Trending topics')}
@@ -547,6 +554,7 @@ function contentHtml() {
   if (st.tab === 'ideas') return ideasHtml();
   if (st.tab === 'board') return boardHtml();
   if (st.tab === 'render') return renderTabHtml();
+  if (st.tab === 'thumbs') return thumbsTabHtml();
   if (!w.channel_count) return `<div class="empty"><h3>Follow some channels in this niche first</h3>
     <div>Add competitors by link, or let it find channels by topic.</div><button class="btn primary" onclick="setTab('channels')">${ic('users')}Add channels to follow</button></div>`;
   return cardsHtml(filtered());
@@ -1083,6 +1091,67 @@ const helperPill = d => d.pc_online ? `<span class="pill good" title="The helper
   : `<span class="pill bad" title="The helper on your server isn't checking in. Tell Claude: the Content Machine helper is offline.">Helper offline</span>`;
 const estLine = e => e ? `${e.clips} clip${e.clips > 1 ? 's' : ''} · about ${money(e.cost)} · ${e.minutes} min video · about ${Math.round(e.clips * 10.5 + 3)} min to render` : '';
 function zoomImg(src) { const z = document.createElement('div'); z.className = 'zoom'; z.innerHTML = `<img src="${esc(src)}">`; z.onclick = () => z.remove(); document.body.append(z); }
+
+// ------------------------------------------------------------------ Thumbnails tab (lib/yt/thumbs.js)
+// Concepts come from the /thumbnail skill (VidIQ, made from David's headshot). "Make final" queues a job that the helper
+// on the VPS runs with kie.ai; the server saves the image to Supabase the moment it comes back.
+const TJ_OPEN = j => j.status === 'queued' || j.status === 'working';
+function thumbsTabHtml() {
+  const d = st.thumbs; if (!d) return '';
+  const finals = d.jobs.filter(j => j.status === 'done' && j.image_url), open = d.jobs.filter(j => TJ_OPEN(j) || j.status === 'failed');
+  return `<div class="ihead">${ic('image')}<span>Thumbnail concepts for ${esc(d.channel)} from the <b>/thumbnail</b> skill. Press <b>Make final</b> on the one you like: your server makes it with kie.ai, paid from your kie.ai credits.</span>
+      <span style="flex:1"></span>${helperPill(d)}</div>
+    ${open.length ? `<div class="sec"><h3>Being made</h3></div><div class="ideas" style="padding-bottom:0"><div class="ogrid">${open.map(thumbJobCard).join('')}</div></div>` : ''}
+    <div class="sec"><h3>Finals <span class="ct">${finals.length}</span></h3></div>
+    <div class="ideas" style="padding-bottom:0">${finals.length ? `<div class="ogrid">${finals.map(thumbJobCard).join('')}</div>`
+      : `<div class="empty"><b>No finals yet</b><div>Pick a concept below and press <b>Make final</b>.</div></div>`}</div>
+    <div class="sec"><h3>Concepts <span class="ct">${d.videos.length}</span></h3></div>
+    ${d.videos.length ? d.videos.map(thumbVideo).join('')
+      : `<div class="ideas"><div class="empty"><b>No concepts saved yet</b><div>Run <b>/thumbnail</b> in Claude on a video. Its concepts show here.</div></div></div>`}
+    <div style="height:28px"></div>`;
+}
+function thumbVideo(v) {
+  return `<div class="tvid"><div class="row"><b>${esc(v.title)}</b><span class="pill neutral">${esc(v.stage)}</span></div>
+    ${v.expression ? `<div class="note" style="margin:-4px 0 10px">${esc(v.expression)}</div>` : ''}
+    <div class="ogrid">${v.concepts.map(c => `<div class="ocard"><img src="${esc(c.url)}" loading="lazy" onclick="zoomImg('${esc(c.url)}')" alt="Concept ${c.n}"><div class="b">
+      <div style="display:flex;justify-content:space-between;gap:6px"><b>Concept ${c.n}</b>${c.score !== null
+        ? `<span class="tscore" title="VidIQ thumbnail score">VidIQ ${esc(c.score)}</span>` : `<span class="tscore none" title="The /thumbnail skill didn't save a VidIQ score for this one">No VidIQ score saved</span>`}</div>
+      <div class="acts"><button class="btn primary" onclick="thumbMake('${esc(v.id)}',${c.n},'yt')">Make final 1280×720</button>
+        <button class="btn" onclick="thumbMake('${esc(v.id)}',${c.n},'4k')" title="4K is for ads">4K for ads</button></div></div></div>`).join('')}</div></div>`;
+}
+function thumbJobCard(j) {
+  const head = `<b>${esc(j.video_title || 'Untitled')}</b><span class="note">${esc(j.size_label)}${j.credits !== null && j.credits !== undefined ? ` · ${esc(j.credits)} kie.ai credits` : ''}</span>`;
+  if (TJ_OPEN(j)) return `<div class="ocard"><div class="ph"><div><div class="spin" style="margin:0 auto 6px"></div>${j.status === 'queued' ? (st.thumbs.pc_online ? 'Starting…' : 'Waiting: the helper on your server is offline') : 'Making it…'}</div></div><div class="b">${head}</div></div>`;
+  if (j.status === 'failed') return `<div class="ocard"><div class="ph" style="color:var(--bad)">${esc(j.error || 'It failed')}</div><div class="b">${head}
+      <div class="acts"><button class="btn" onclick="thumbDiscard(${j.id})">${ic('x')}Remove</button></div></div></div>`;
+  const name = `${(j.video_title || 'thumbnail').replace(/[^\w -]+/g, '').trim().slice(0, 60) || 'thumbnail'}-${j.size}.png`;
+  return `<div class="ocard"><img src="${esc(j.image_url)}" loading="lazy" onclick="zoomImg('${esc(j.image_url)}')" alt=""><div class="b">${head}
+    <div class="acts"><button class="btn primary" onclick="thumbDownload(${j.id},'${esc(name)}')">${ic('dl')}Download</button>
+      <button class="btn" onclick="thumbDiscard(${j.id})" title="Hide from this gallery">${ic('x')}</button></div></div></div>`;
+}
+async function thumbMake(recordId, concept, size) {
+  const d = st.thumbs, label = d.sizes[size].label, last = d.last_credits[size];
+  const price = last ? `The last ${label} final cost ${last} kie.ai credits.` : `No ${label} final has been made yet, so there is no price on record: kie.ai charges it from your credits and the card shows the real charge when it's done.`;
+  if (!confirm(`Make a final thumbnail, ${label}, from concept ${concept}?\n\n${price}\n\nIt runs on your server with kie.ai. Press OK to spend the credits.`)) return;
+  try { await api(`/workspaces/${st.wsId}/thumbs`, { method: 'POST', body: { record_id: recordId, concept, size } }); toast('Queued. Your server makes it in a minute or two.'); }
+  catch (e) { toast(e.message); }
+  st.thumbs = await api(`/workspaces/${st.wsId}/thumbs`); render(); thumbPoll();
+}
+async function thumbDiscard(id) {
+  try { await api(`/workspaces/${st.wsId}/thumbs/${id}/discard`, { method: 'POST' }); } catch (e) { toast(e.message); }
+  st.thumbs = await api(`/workspaces/${st.wsId}/thumbs`); render();
+}
+async function thumbDownload(id, name) {
+  const j = st.thumbs.jobs.find(x => x.id === id); if (!j) return;
+  try { const b = await (await fetch(j.image_url)).blob(); const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(b), download: name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
+  catch { window.open(j.image_url, '_blank'); }
+}
+let thumbTimer = null;
+function thumbPoll() {
+  clearTimeout(thumbTimer);
+  if (st.tab !== 'thumbs' || !st.thumbs || !st.thumbs.jobs.some(TJ_OPEN)) return;
+  thumbTimer = setTimeout(async () => { try { st.thumbs = await api(`/workspaces/${st.wsId}/thumbs`); if (st.tab === 'thumbs') render(); } catch {} thumbPoll(); }, 10000);
+}
 
 function renderTabHtml() {
   const d = st.rend; if (!d) return '';

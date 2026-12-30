@@ -75,6 +75,11 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS yt_outfit_jobs(id SERIAL PRIMARY KEY, workspace_id INT NOT NULL, channel TEXT, format TEXT,
      base_outfit_id TEXT, base_image_url TEXT, prompt TEXT, model TEXT, status TEXT NOT NULL DEFAULT 'queued', result_url TEXT,
      error TEXT, credits NUMERIC, airtable_id TEXT, created_at TIMESTAMPTZ DEFAULT now(), updated_at TIMESTAMPTZ DEFAULT now())`,
+  // Thumbnails tab: final images made by the VPS helper with kie.ai from a chosen concept, saved to Supabase storage at once
+  `CREATE TABLE IF NOT EXISTS yt_thumb_jobs(id SERIAL PRIMARY KEY, workspace_id INT NOT NULL, video_table TEXT NOT NULL,
+     record_id TEXT NOT NULL, video_title TEXT, concept_url TEXT NOT NULL, size TEXT NOT NULL, prompt TEXT,
+     status TEXT NOT NULL DEFAULT 'queued', image_path TEXT, error TEXT, credits NUMERIC,
+     created_at TIMESTAMPTZ DEFAULT now(), updated_at TIMESTAMPTZ DEFAULT now())`,
 ];
 
 export async function q(text, params = []) {

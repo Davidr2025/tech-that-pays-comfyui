@@ -9,6 +9,7 @@ import {
 import { listIdeas, createIdea, setStage } from "../lib/yt/pipeline.js";
 import { queueYsm, listYsm, cancelYsm, nextYsm, ysmProgress, ysmDone } from "../lib/yt/ysm.js";
 import * as rnd from "../lib/yt/render.js";
+import * as thm from "../lib/yt/thumbs.js";
 import { feedDay, feedStatus, requestBreakdowns, nextRequest, saveBreakdown, finishRequest } from "../lib/yt/feed.js";
 import { compute, topicTable, videoStats, myVideos, titleDiff, scriptStats, shingleSimilarity, diagnose, growthFraction } from "../lib/yt/engine.js";
 
@@ -22,7 +23,9 @@ const TOKEN_ROUTES = [/^GET \/production(\/\d+)?$/, /^POST \/production\/\d+\/sc
   /^GET \/ysm\/next$/, /^POST \/ysm\/\d+\/progress$/, /^POST \/ysm\/\d+\/done$/,
   // Render tab: the VPS helper runs renders and makes AI outfit images
   /^GET \/render\/next$/, /^POST \/render\/\d+\/progress$/, /^POST \/render\/\d+\/done$/,
-  /^GET \/outfits\/next$/, /^POST \/outfits\/jobs\/\d+\/done$/];
+  /^GET \/outfits\/next$/, /^POST \/outfits\/jobs\/\d+\/done$/,
+  // Thumbnails tab: the VPS helper makes final thumbnails with kie.ai
+  /^GET \/thumbs\/next$/, /^POST \/thumbs\/jobs\/\d+\/done$/];
 
 class HttpError extends Error { constructor(status, msg) { super(msg); this.status = status; } }
 const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json" } });
@@ -488,6 +491,15 @@ const ROUTES = [
   ["POST", /^\/render\/(\d+)\/done$/, async (m, p, b) => ok(await rnd.renderDone(N(m[1]), b))],
   ["GET", /^\/outfits\/next$/, () => rnd.nextOutfit()],
   ["POST", /^\/outfits\/jobs\/(\d+)\/done$/, async (m, p, b) => ok(await rnd.outfitDone(N(m[1]), b))],
+  // Thumbnails tab (lib/yt/thumbs.js)
+  ["GET", /^\/workspaces\/(\d+)\/thumbs$/, async m => {
+    const [board, st] = await Promise.all([thm.thumbsBoard(await wsOr404(N(m[1]))), feedStatus(N(m[1]))]);
+    return { ...board, pc_online: st.pc_online };
+  }],
+  ["POST", /^\/workspaces\/(\d+)\/thumbs$/, async (m, p, b) => ok(await thm.queueFinal(await wsOr404(N(m[1])), b))],
+  ["POST", /^\/workspaces\/(\d+)\/thumbs\/(\d+)\/discard$/, async m => ok(await thm.discardFinal(await wsOr404(N(m[1])), N(m[2])))],
+  ["GET", /^\/thumbs\/next$/, () => thm.nextFinal()],
+  ["POST", /^\/thumbs\/jobs\/(\d+)\/done$/, async (m, p, b) => ok(await thm.finalDone(N(m[1]), b))],
   ["POST", /^\/ideas\/(\d+)\/skip$/, m => ideaStatus(N(m[1]), "skipped")],
   ["POST", /^\/ideas\/(\d+)\/unskip$/, m => ideaStatus(N(m[1]), "ready")],
   ["POST", /^\/ideas\/(\d+)\/retry$/, m => ideaRetry(N(m[1]))],
