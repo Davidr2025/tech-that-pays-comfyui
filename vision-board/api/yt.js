@@ -10,6 +10,7 @@ import { listIdeas, createIdea, setStage } from "../lib/yt/pipeline.js";
 import { queueYsm, listYsm, cancelYsm, nextYsm, ysmProgress, ysmDone } from "../lib/yt/ysm.js";
 import * as rnd from "../lib/yt/render.js";
 import * as thm from "../lib/yt/thumbs.js";
+import { channelAnalytics, disconnect as ytDisconnect } from "../lib/yt/analytics.js";
 import { feedDay, feedStatus, requestBreakdowns, nextRequest, saveBreakdown, finishRequest } from "../lib/yt/feed.js";
 import { compute, topicTable, videoStats, myVideos, titleDiff, scriptStats, shingleSimilarity, diagnose, growthFraction } from "../lib/yt/engine.js";
 
@@ -214,7 +215,8 @@ async function myVideosRoute(id) {
   if (!w.my_channel_id) return { linked: false };
   const ch = await one(`SELECT scanned_at FROM yt_channels WHERE id=$1`, [w.my_channel_id]);
   if (!ch?.scanned_at) return { linked: true, refresh: [w.my_channel_id], videos: [], summary: null };
-  return { linked: true, ...(await myVideos(id, w.my_channel_id)) };
+  const [mv, analytics] = await Promise.all([myVideos(id, w.my_channel_id), channelAnalytics(w.my_channel_id)]);
+  return { linked: true, ...mv, analytics };
 }
 
 async function compare(p) {
@@ -491,6 +493,15 @@ const ROUTES = [
   ["POST", /^\/render\/(\d+)\/done$/, async (m, p, b) => ok(await rnd.renderDone(N(m[1]), b))],
   ["GET", /^\/outfits\/next$/, () => rnd.nextOutfit()],
   ["POST", /^\/outfits\/jobs\/(\d+)\/done$/, async (m, p, b) => ok(await rnd.outfitDone(N(m[1]), b))],
+  // My videos: YouTube Analytics after the Google sign-in (lib/yt/analytics.js)
+  ["POST", /^\/workspaces\/(\d+)\/analytics\/refresh$/, async m => {
+    const w = await wsOr404(N(m[1])); if (!w.my_channel_id) throw new HttpError(400, "Link your channel first");
+    return channelAnalytics(w.my_channel_id, { fresh: true });
+  }],
+  ["POST", /^\/workspaces\/(\d+)\/analytics\/disconnect$/, async m => {
+    const w = await wsOr404(N(m[1])); if (!w.my_channel_id) throw new HttpError(400, "No channel linked");
+    return ytDisconnect(w.my_channel_id);
+  }],
   // Thumbnails tab (lib/yt/thumbs.js)
   ["GET", /^\/workspaces\/(\d+)\/thumbs$/, async m => {
     const [board, st] = await Promise.all([thm.thumbsBoard(await wsOr404(N(m[1]))), feedStatus(N(m[1]))]);

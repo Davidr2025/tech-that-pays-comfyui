@@ -70,6 +70,12 @@ videos from channels he follows, trending title phrases, his own videos vs the o
   `Authorization: Bearer $CONTENT_MACHINE_TOKEN`, which only reaches the production-queue / transcript routes.
   When YouTube blocks caption downloads from Vercel, requests queue in `yt_transcript_requests` and the PC fills them.
 - **Env vars:** `DATABASE_URL` (added by the Neon integration), `YOUTUBE_API_KEY`, `CONTENT_MACHINE_TOKEN`.
+- **My videos analytics** (`lib/yt/analytics.js`): impressions, CTR, average view duration and watch time for the last
+  28 days, from the YouTube Analytics API. **Connect YouTube** (`/api/youtube/connect`) signs in with Google (read-only
+  scopes); `/api/youtube/callback` is the redirect URI registered on the OAuth client and must keep that path. One sign-in
+  per channel, with the Google account (or brand account) that owns it. The refresh token is AES-GCM encrypted with a key
+  derived from `SESSION_SECRET` in Neon `yt_oauth`; results are cached 6 hours in `yt_analytics_cache`. Env:
+  `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`. A metric YouTube doesn't return is shown as "–", never estimated.
 - **Thumbnails tab** (`lib/yt/thumbs.js`): shows the concepts the `/thumbnail` skill saved on each video
   (`thumbnail_concept_1..3`) and their VidIQ scores (`thumbnail_concept_scores`, e.g. `{"1": 82}`; blank = not scored,
   never guessed). **Make final** (YouTube 1280×720, or 4K for ads) queues a row in Neon `yt_thumb_jobs`; nothing on

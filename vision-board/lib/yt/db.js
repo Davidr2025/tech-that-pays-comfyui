@@ -75,6 +75,10 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS yt_outfit_jobs(id SERIAL PRIMARY KEY, workspace_id INT NOT NULL, channel TEXT, format TEXT,
      base_outfit_id TEXT, base_image_url TEXT, prompt TEXT, model TEXT, status TEXT NOT NULL DEFAULT 'queued', result_url TEXT,
      error TEXT, credits NUMERIC, airtable_id TEXT, created_at TIMESTAMPTZ DEFAULT now(), updated_at TIMESTAMPTZ DEFAULT now())`,
+  // My videos: Google sign-in per channel (refresh token AES-GCM encrypted with a key from SESSION_SECRET) and a short cache
+  `CREATE TABLE IF NOT EXISTS yt_oauth(channel_id TEXT PRIMARY KEY, channel_title TEXT, refresh_token_enc TEXT NOT NULL,
+     scope TEXT, connected_at TIMESTAMPTZ DEFAULT now(), last_error TEXT)`,
+  `CREATE TABLE IF NOT EXISTS yt_analytics_cache(channel_id TEXT PRIMARY KEY, data JSONB NOT NULL, fetched_at TIMESTAMPTZ DEFAULT now())`,
   // Thumbnails tab: final images made by the VPS helper with kie.ai from a chosen concept, saved to Supabase storage at once
   `CREATE TABLE IF NOT EXISTS yt_thumb_jobs(id SERIAL PRIMARY KEY, workspace_id INT NOT NULL, video_table TEXT NOT NULL,
      record_id TEXT NOT NULL, video_title TEXT, concept_url TEXT NOT NULL, size TEXT NOT NULL, prompt TEXT,

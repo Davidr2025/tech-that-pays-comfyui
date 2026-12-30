@@ -649,13 +649,42 @@ function myVideosHtml() {
   if (my.scanning) return `<div class="empty"><div class="spin" style="margin:0 auto 10px"></div><h3>Pulling your videos…</h3><div>First time only. Refresh in a moment.</div></div>`;
   if (!my.videos.length) return `<div class="empty"><h3>No public videos found on your channel yet</h3><div>Once you publish, they'll show up after the next daily update (or press Scan now).</div></div>`;
   const s = my.summary;
-  return `<div class="sumbar">
+  return `${ytaBar(my.analytics)}<div class="sumbar">
       <div class="sum"><div class="k">Videos</div><div class="v">${s.count}</div><div class="x">tracked on your channel</div></div>
       <div class="sum"><div class="k">Total views</div><div class="v">${fmt(s.total_views)}</div><div class="x">${fmt(s.last30_views)} from the last 30 days</div></div>
       <div class="sum"><div class="k">Typical video</div><div class="v">${fmt(s.median_views)}</div><div class="x">median views (long-form, 7d+)</div></div>
       <div class="sum"><div class="k">Best performer</div><div class="v">${s.best ? (s.best.age_adj ? x1(s.best.age_adj) : fmt(s.best.views)) : '–'}</div><div class="x">${esc(s.best ? s.best.title : '')}</div></div>
     </div>
     <div class="mvlist">${my.videos.map(mvRow).join('')}</div>`;
+}
+// YouTube Analytics (lib/yt/analytics.js): real numbers from YouTube after the Google sign-in, last 28 days.
+const pct = v => v === null || v === undefined ? '–' : `${(+v).toFixed(1)}%`;
+const mmss = s => s === null || s === undefined ? '–' : `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
+function ytaBar(a) {
+  if (!a || !a.ready) return `<div class="ihead">${ic('trend')}<span>Impressions, CTR and view duration need the Google sign-in, which isn't set up on the server yet.</span></div>`;
+  const btn = `<a class="btn primary" href="/api/youtube/connect?ws=${st.wsId}">${ic('link')}Connect YouTube</a>`;
+  if (!a.connected) return `<div class="ihead">${ic('trend')}<span>Impressions, click-through rate and view duration come from YouTube Analytics, which only the channel owner can see. Sign in once with the Google account that owns this channel.</span><span style="flex:1"></span>${btn}</div>`;
+  if (a.error) return `<div class="ihead">${ic('trend')}<span style="color:var(--bad)">YouTube Analytics: ${esc(a.error)}</span><span style="flex:1"></span>${btn}</div>`;
+  const c = a.channel || {};
+  return `<div class="ihead">${ic('trend')}<span>From YouTube Analytics, ${esc(a.period.startDate)} to ${esc(a.period.endDate)} (last ${a.days} days, YouTube's data runs ~2 days behind).${a.notes && a.notes.length ? ' ' + esc(a.notes.join(' ')) : ''}</span>
+      <span style="flex:1"></span><button class="btn small" onclick="ytaRefresh()">${ic('refresh')}Update</button></div>
+    <div class="sumbar">
+      <div class="sum"><div class="k">Impressions</div><div class="v">${c.impressions === null || c.impressions === undefined ? '–' : fmt(c.impressions)}</div><div class="x">times your thumbnails were shown</div></div>
+      <div class="sum"><div class="k">Click-through rate</div><div class="v">${pct(c.ctr_pct)}</div><div class="x">of impressions became a view</div></div>
+      <div class="sum"><div class="k">Avg view duration</div><div class="v">${mmss(c.avg_view_duration_s)}</div><div class="x">${c.avg_view_pct !== null && c.avg_view_pct !== undefined ? pct(c.avg_view_pct) + ' of the video on average' : ''}</div></div>
+      <div class="sum"><div class="k">Watch time</div><div class="v">${c.minutes_watched === null || c.minutes_watched === undefined ? '–' : fmt(Math.round(c.minutes_watched / 60))} h</div><div class="x">${c.views === null || c.views === undefined ? '' : fmt(c.views) + ' views in this period'}</div></div>
+    </div>`;
+}
+function ytaStats(id) {
+  const a = st.my && st.my.analytics; if (!a || !a.videos) return '';
+  const v = a.videos[id];
+  if (!v) return `<span class="st" title="No views in the last ${a.days} days, or not in YouTube's top 200 for the period">No 28-day data</span>`;
+  return `<span class="st" title="Last ${a.days} days, YouTube Analytics"><b>${v.impressions === null ? '–' : fmt(v.impressions)}</b> impressions</span>
+    <span class="st"><b>${pct(v.ctr_pct)}</b> CTR</span><span class="st"><b>${mmss(v.avg_view_duration_s)}</b> avg view${v.avg_view_pct !== null ? ` (${pct(v.avg_view_pct)})` : ''}</span>`;
+}
+async function ytaRefresh() {
+  try { st.my.analytics = await api(`/workspaces/${st.wsId}/analytics/refresh`, { method: 'POST' }); render(); toast('Updated from YouTube'); }
+  catch (e) { toast(e.message); }
 }
 function mvRow(v) {
   let right;
@@ -674,7 +703,8 @@ function mvRow(v) {
       <div class="stats"><span class="st"><b>${fmt(v.views)}</b> views</span><span class="st"><b>${age(v.age_days)}</b> old</span>
         ${v.gained_24h != null ? `<span class="st"><b>+${fmt(v.gained_24h)}</b> last 24h</span>` : ''}
         <span class="st"><b>${v.engagement ?? '–'}%</b> engagement</span>
-        ${v.median_views ? `<span class="st"><b>${fmt(v.median_views)}</b> your typical</span>` : ''}</div></div>
+        ${v.median_views ? `<span class="st"><b>${fmt(v.median_views)}</b> your typical</span>` : ''}</div>
+      ${st.my.analytics && st.my.analytics.videos ? `<div class="stats" style="margin-top:6px">${ytaStats(v.id)}</div>` : ''}</div>
     <div>${right}</div></div>`;
 }
 async function linkVideos(mine, original) {
@@ -1488,6 +1518,17 @@ async function deleteWs(id) {
 function closeAll() { ['drawer', 'modal', 'scrim'].forEach(i => document.getElementById(i).classList.remove('on')); document.getElementById('modal').classList.remove('wide'); }
 
 // ------------------------------------------------------------------ boot
+{ // back from the Google sign-in (api/youtube/callback.js)
+  const p = new URLSearchParams(location.search);
+  if (p.has('yt_connected') || p.has('yt_error')) {
+    if (p.get('ws')) { st.wsId = +p.get('ws'); localStorage.wsId = st.wsId; }
+    if (p.has('yt_connected')) { st.tab = 'myvideos'; localStorage.tab = 'myvideos'; }
+    setTimeout(() => toast(p.has('yt_error') ? p.get('yt_error')
+      : p.get('yt_mismatch') ? `Connected “${p.get('yt_connected')}”, but that isn't the channel linked here. Sign in again and pick the right channel.`
+      : `YouTube connected: ${p.get('yt_connected')}`, 7000), 300);
+    history.replaceState(null, '', location.pathname);
+  }
+}
 if (TAB_DEFAULTS[st.tab]) Object.assign(st.f, TAB_DEFAULTS[st.tab]);
 Promise.all([loadState(), wakeHelper()]).then(loadTab).catch(e => { document.getElementById('main').innerHTML = `<div class="empty"><h3>Can't reach the server</h3><div>${esc(e.message)}</div></div>`; });
 setInterval(() => { if (!st.job.running) loadState(); }, 60000);
