@@ -99,6 +99,11 @@ const SCHEMA = [
      status TEXT NOT NULL DEFAULT 'queued', image_path TEXT, error TEXT, credits NUMERIC,
      created_at TIMESTAMPTZ DEFAULT now(), updated_at TIMESTAMPTZ DEFAULT now())`,
   // Tool balances (lib/yt/balances.js): last live reading, or a value recorded by hand / by an agent
+  // Script compare (lib/yt/scripts.js): every script written for one pipeline card
+  `CREATE TABLE IF NOT EXISTS yt_script_drafts(id SERIAL PRIMARY KEY, workspace_id INT NOT NULL, record_id TEXT NOT NULL, source TEXT NOT NULL,
+     status TEXT NOT NULL DEFAULT 'done', script TEXT, script_json TEXT, text_hash TEXT, words INT, cost_usd NUMERIC, cost_note TEXT, model TEXT,
+     error TEXT, kept_at TIMESTAMPTZ, created_at TIMESTAMPTZ DEFAULT now(), updated_at TIMESTAMPTZ DEFAULT now())`,
+  `CREATE INDEX IF NOT EXISTS yt_script_drafts_rec ON yt_script_drafts(record_id)`,
   `CREATE TABLE IF NOT EXISTS yt_balances(service TEXT PRIMARY KEY, amount NUMERIC, unit TEXT, note TEXT, source TEXT, recorded_at TIMESTAMPTZ DEFAULT now())`,
 ];
 

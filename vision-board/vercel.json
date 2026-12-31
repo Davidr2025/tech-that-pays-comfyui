@@ -3,6 +3,9 @@
   "functions": {
     "api/yt-feed.js": {
       "maxDuration": 300
+    },
+    "api/yt.js": {
+      "maxDuration": 300
     }
   }
 }

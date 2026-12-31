@@ -144,6 +144,18 @@ input[type=range]{width:100%;accent-color:var(--acc);height:20px;margin:0}
 .ocard.pick{cursor:pointer} .ocard.pick.on{outline:3px solid var(--acc);border-color:var(--acc)}
 .ocard .ph{width:100%;aspect-ratio:16/9;display:grid;place-items:center;background:var(--line);color:var(--mut);font-size:12.5px;text-align:center;padding:8px}
 .modal.wide{width:min(760px,96vw);max-height:92vh;overflow:auto}
+.modal.xwide{width:min(1280px,97vw)}
+.cmp-gen{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 12px}
+.cmp-gen .g{border:1px solid var(--line,#e5e5e5);border-radius:10px;padding:8px 10px;flex:1 1 210px;font-size:12px}
+.cmp-gen .g b{display:block;margin-bottom:2px} .cmp-gen .g .c{color:var(--mut);margin:2px 0 6px;line-height:1.35}
+.cmp-cols{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(300px,1fr);gap:10px;overflow-x:auto;padding-bottom:6px}
+.cmp-col{border:1px solid var(--line,#e5e5e5);border-radius:10px;display:flex;flex-direction:column;min-width:0}
+.cmp-col.kept{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
+.cmp-col .hd{padding:8px 10px;border-bottom:1px solid var(--line,#e5e5e5);font-size:12px}
+.cmp-col .hd b{font-size:13px} .cmp-col .hd .m{color:var(--mut);margin-top:2px;line-height:1.4}
+.cmp-col .tx{padding:10px;white-space:pre-wrap;font-size:12.5px;line-height:1.55;max-height:52vh;overflow:auto;flex:1}
+.cmp-col .ft2{padding:8px 10px;border-top:1px solid var(--line,#e5e5e5);display:flex;gap:6px;align-items:center}
+.cmp-col .stat{color:var(--acc);font-weight:600}
 .modal .ogrid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
 .sec{padding:22px 28px 4px;display:flex;gap:10px;align-items:center;flex-wrap:wrap} .sec h3{margin:0;font-size:15px;flex:1}
 .zoom{position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:40;display:grid;place-items:center;cursor:zoom-out} .zoom img{max-width:94vw;max-height:92vh;border-radius:8px}
@@ -859,8 +871,9 @@ function bCard(i) {
   const acts = {
     waiting: run ? '' : `<button class="btn small primary" onclick="scriptIt('${i.id}')" title="YSM researches it and writes titles, a thumbnail and the script into this same record">${ic('file')}Get scripting</button>
       <button class="btn small" onclick="boardStage('${i.id}', 'Scripting')" title="Move it to Script ready without running YSM">Move to Script ready</button>
+      <button class="btn small" onclick="compareScripts('${i.id}')" title="Scripts for this card from YSM, Claude direct, Subscribr, vidIQ and others, side by side">${ic('file')}Compare scripts</button>
       ${i.video_id ? `<button class="btn small ${i.machine ? 'on' : ''}" onclick="toggleMachine('${i.id}')" title="${i.machine ? 'On: the content machine rewrites this video next time you say “grab my scripts from the content machine”. Click to turn off.' : 'Off: the content machine skips this card. Click to have it rewrite the source video.'}">${ic('clap')}Content machine: ${i.machine ? 'on' : 'off'}</button>` : ''}`,
-    scripted: `${i.cm_script ? `<button class="btn small" onclick="cmScript('${i.id}')" title="The content machine's rewrite of the source video">${ic('file')}Rewrite</button>` : ''}<button class="btn small primary" onclick="setTab('render')">${ic('film')}Open Render</button>`,
+    scripted: `<button class="btn small" onclick="compareScripts('${i.id}')" title="Scripts for this card from YSM, Claude direct, Subscribr, vidIQ and others, side by side">${ic('file')}Compare scripts</button>${i.cm_script ? `<button class="btn small" onclick="cmScript('${i.id}')" title="The content machine's rewrite of the source video">${ic('file')}Rewrite</button>` : ''}<button class="btn small primary" onclick="setTab('render')">${ic('film')}Open Render</button>`,
     producing: `<button class="btn small" onclick="setTab('render')">${ic('film')}Open Render</button>`,
     live: i.published_url || i.final_url ? `<a class="btn small primary" href="${esc(i.published_url || i.final_url)}" target="_blank" rel="noopener">${ic('ext')}Watch</a>` : '',
   }[i.column] || '';
@@ -1131,6 +1144,61 @@ function ysmModal() {
     } catch (e) { toast(e.message); }
   };
 }
+// ------------------------------------------------------------------ script compare (lib/yt/scripts.js)
+async function compareScripts(rec, keepOpen) {
+  const m = document.getElementById('modal');
+  if (!keepOpen) { m.innerHTML = `<h3>Compare scripts</h3><div class="job"><div class="spin"></div>Loading every script for this card…</div>`;
+    m.classList.add('on', 'wide', 'xwide'); document.getElementById('scrim').classList.add('on'); }
+  let d; try { d = await api(`/workspaces/${st.wsId}/scripts/${rec}`); } catch (e) { m.innerHTML = `<h3>Compare scripts</h3><div class="note">${esc(e.message)}</div><div class="ft"><span class="sp"></span><button class="btn" onclick="closeAll()">Close</button></div>`; return; }
+  st.cmp = { rec, d };
+  const run = runFor(rec);
+  const gens = d.generators.map(g => `<div class="g"><b>${esc(g.name)}</b>
+      <div class="c">${esc(g.cost || '')}${g.note ? `<br>${esc(g.note)}` : ''}${!g.available && g.why ? `<br><span class="stat">Unavailable:</span> ${esc(g.why)}` : ''}</div>
+      ${g.how === 'run' ? (g.id === 'ysm'
+        ? (run ? `<span class="stat">YSM is running on this card</span>` : `<button class="btn small" onclick="scriptIt('${rec}')">${ic('file')}Run YSM…</button>`)
+        : `<button class="btn small" ${g.available ? '' : 'disabled'} onclick="cmpClaude('${rec}', this)">${ic('file')}Write with Claude</button>`)
+        : `<button class="btn small" onclick="cmpPaste('${rec}', '${g.id}')">${ic('edit')}Paste a script</button>`}</div>`).join('');
+  const done = d.drafts.filter(x => x.status === 'done'), other = d.drafts.filter(x => x.status !== 'done');
+  const cols = done.map(x => `<div class="cmp-col ${x.on_card ? 'kept' : ''}">
+      <div class="hd"><b>${esc(x.label)}</b>${x.on_card ? ' <span class="stat">· on the card</span>' : ''}
+        <div class="m">${fmt(x.words)} words${x.minutes ? ` · about ${x.minutes} min` : ''}${x.render_cost != null ? ` · render about $${x.render_cost.toFixed(2)}` : ''}
+        <br>${x.cost_usd != null ? `Writing cost $${x.cost_usd.toFixed(2)}` : 'Writing cost not tracked'}${x.cost_note ? ` · ${esc(x.cost_note)}` : ''}${x.model ? ` · ${esc(x.model)}` : ''} · ${ago(x.created_at)}</div></div>
+      <div class="tx">${esc(x.script)}</div>
+      <div class="ft2"><button class="btn small" onclick="navigator.clipboard.writeText(st.cmp.d.drafts.find(y=>y.id===${x.id}).script).then(()=>toast('Copied'))">${ic('copy')}Copy</button><span style="flex:1"></span>
+        ${x.on_card ? '<span class="note">The render uses this one</span>' : `<button class="btn small primary" onclick="cmpKeep('${rec}', ${x.id})">Keep this one</button>`}</div></div>`).join('');
+  m.innerHTML = `<h3>Compare scripts</h3><div class="note" style="margin:-8px 0 8px">${esc(d.card.title)}</div>
+    <div class="cmp-gen">${gens}</div>
+    ${other.map(x => `<div class="note" style="margin-bottom:6px">${esc(x.label)}: ${x.status === 'running' ? '<span class="spin" style="display:inline-block;vertical-align:middle"></span> writing…' : `<span class="stat">failed</span> ${esc(x.error || '')}`} · ${ago(x.created_at)}</div>`).join('')}
+    ${cols ? `<div class="cmp-cols">${cols}</div>` : '<div class="empty" style="padding:24px"><div>No scripts for this card yet. Run one above or paste one in.</div></div>'}
+    <div class="ft"><span class="note">"Keep this one" puts it on the card for the render. Nothing is deleted: the script it replaces stays here.</span><span class="sp"></span><button class="btn" onclick="closeAll()">Close</button></div>`;
+}
+async function cmpClaude(rec, btn) {
+  const g = st.cmp.d.generators.find(x => x.id === 'claude');
+  if (!confirm(`Write a script with Claude direct?\n\n${g.cost}`)) return;
+  btn.disabled = true; btn.innerHTML = '<span class="spin" style="display:inline-block"></span> Writing… (1–3 min)';
+  try { await api(`/workspaces/${st.wsId}/scripts/${rec}/claude`, { method: 'POST' }); toast('Claude wrote a script'); }
+  catch (e) { toast(e.message, 7000); }
+  if (st.cmp?.rec === rec && document.getElementById('modal').classList.contains('on')) compareScripts(rec, true);
+}
+function cmpPaste(rec, source) {
+  const name = { subscribr: 'Subscribr', vidiq: 'vidIQ', other: 'another tool' }[source] || source;
+  const m = document.getElementById('modal');
+  m.innerHTML = `<h3>Paste a script from ${esc(name)}</h3><div class="note" style="margin:-8px 0 8px">${esc(st.cmp.d.card.title)}</div>
+    <div class="fld"><label>The whole script, spoken words only</label><textarea id="cpTx" rows="16" style="width:100%"></textarea></div>
+    <div class="fld"><label>Note (optional, for example credits it used)</label><input id="cpNote" maxlength="200"></div>
+    <div class="ft"><span class="sp"></span><button class="btn" onclick="compareScripts('${rec}', true)">Back</button><button class="btn primary" id="cpGo">Add to compare</button></div>`;
+  document.getElementById('cpGo').onclick = async () => {
+    try { await api(`/workspaces/${st.wsId}/scripts/${rec}/paste`, { method: 'POST', body: { source, script: document.getElementById('cpTx').value, note: document.getElementById('cpNote').value } });
+      toast('Added'); compareScripts(rec, true); } catch (e) { toast(e.message); }
+  };
+}
+async function cmpKeep(rec, id) {
+  if (!confirm('Put this script on the card? The render will use it. The one there now stays in this compare view.')) return;
+  try { const r = await api(`/workspaces/${st.wsId}/scripts/${rec}/keep/${id}`, { method: 'POST' });
+    toast(`Kept: ${r.clips} clips, about ${r.minutes} min, render about $${(+r.render_cost).toFixed(2)}`, 6000);
+    compareScripts(rec, true); refreshBoard(); } catch (e) { toast(e.message); }
+}
+
 function scriptIt(rec) {
   const i = st.board.items.find(x => x.id === rec), m = document.getElementById('modal');
   const topic = (i.title + (i.angle ? ' - ' + i.angle : '') + (i.notes ? '. Notes: ' + i.notes : '')).slice(0, 1400);
@@ -1572,7 +1640,7 @@ async function deleteWs(id) {
   if (!confirm(`Delete “${w.name}”? Its followed-channel list and saved ideas will be removed. Scanned video data is kept.`)) return;
   await api(`/workspaces/${id}`, { method: 'DELETE' }); st.wsId = null; closeAll(); await loadState(); await loadTab();
 }
-function closeAll() { ['drawer', 'modal', 'scrim'].forEach(i => document.getElementById(i).classList.remove('on')); document.getElementById('modal').classList.remove('wide'); }
+function closeAll() { ['drawer', 'modal', 'scrim'].forEach(i => document.getElementById(i).classList.remove('on')); document.getElementById('modal').classList.remove('wide', 'xwide'); }
 
 // ------------------------------------------------------------------ boot
 { // back from the Google sign-in (api/youtube/callback.js)

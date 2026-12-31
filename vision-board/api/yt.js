@@ -12,6 +12,7 @@ import { queueYsm, listYsm, cancelYsm, nextYsm, ysmProgress, ysmDone } from "../
 import * as rnd from "../lib/yt/render.js";
 import * as thm from "../lib/yt/thumbs.js";
 import { balances, recordBalance } from "../lib/yt/balances.js";
+import { scriptsFor, pasteScript, claudeScript, keepScript } from "../lib/yt/scripts.js";
 import { channelAnalytics, disconnect as ytDisconnect } from "../lib/yt/analytics.js";
 import { feedDay, feedStatus, requestBreakdowns, nextRequest, saveBreakdown, finishRequest } from "../lib/yt/feed.js";
 import { compute, topicTable, videoStats, myVideos, titleDiff, scriptStats, shingleSimilarity, diagnose, growthFraction } from "../lib/yt/engine.js";
@@ -573,6 +574,7 @@ async function ideaBreakdown(iid, b) {
 
 // ------------------------------------------------------------------ routes
 const N = x => +x;
+const stErr = async fn => { try { return await fn(); } catch (e) { if (e.status) throw new HttpError(e.status, e.message); throw e; } };
 // v1 (2026-12-22): the VPS helper sleeps (one check a day) until this page wakes it. machine.lsfg.ca is its own
 // address; hub.lsfg.ca/cm-wake keeps working while the hub exists. Either reaches the helper's listener via Caddy.
 const WAKE_URLS = ["https://machine.lsfg.ca/wake", "https://hub.lsfg.ca/cm-wake"];
@@ -592,6 +594,11 @@ const ROUTES = [
   ["GET", /^\/state$/, () => state()],
   ["POST", /^\/helper\/wake$/, () => wakeHelper()],
   ["GET", /^\/balances$/, () => balances()],
+  // Script compare (lib/yt/scripts.js)
+  ["GET", /^\/workspaces\/(\d+)\/scripts\/(rec[A-Za-z0-9]{14}|[0-9a-f-]{36})$/, async m => scriptsFor(await wsOr404(N(m[1])), m[2])],
+  ["POST", /^\/workspaces\/(\d+)\/scripts\/(rec[A-Za-z0-9]{14}|[0-9a-f-]{36})\/paste$/, async (m, p, b) => stErr(() => wsOr404(N(m[1])).then(w => pasteScript(w, m[2], b)))],
+  ["POST", /^\/workspaces\/(\d+)\/scripts\/(rec[A-Za-z0-9]{14}|[0-9a-f-]{36})\/claude$/, async m => stErr(() => wsOr404(N(m[1])).then(w => claudeScript(w, m[2])))],
+  ["POST", /^\/workspaces\/(\d+)\/scripts\/(rec[A-Za-z0-9]{14}|[0-9a-f-]{36})\/keep\/(\d+)$/, async m => stErr(() => wsOr404(N(m[1])).then(w => keepScript(w, m[2], N(m[3]))))],
   ["POST", /^\/balances\/(\w+)$/, async (m, p, b) => {
     try { return await recordBalance(m[1], b, b.source === "agent" ? "agent" : "manual"); }
     catch (e) { if (e.status) throw new HttpError(e.status, e.message); throw e; }
