@@ -281,6 +281,10 @@ async function queueSaved(wsId) {
 
 async function productions(p) {
   if (p.get("workspace")) await queueSaved(+p.get("workspace"));
+  // A card whose Get scripting run has finished moves from Waiting for script to Script ready
+  // (before any listing, so the content machine never picks it up as still waiting).
+  await q(`UPDATE yt_productions p SET status='scripted', scripted_at=COALESCE(p.scripted_at, r.finished_at, now()), updated_at=now()
+      FROM yt_ysm_runs r WHERE p.ysm_run_id=r.id AND r.status='done' AND p.status='queued'`);
   const conds = [], args = [];
   if (p.get("status")) { args.push(p.get("status")); conds.push(`status=$${args.length}`); }
   if (p.get("workspace")) { args.push(+p.get("workspace")); conds.push(`workspace_id=$${args.length}`); }

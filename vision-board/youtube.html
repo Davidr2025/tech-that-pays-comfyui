@@ -780,7 +780,7 @@ const PSTAGES = [['queued', 'Waiting for script'], ['scripted', 'Script ready'],
 function productionHtml() {
   const items = st.prod;
   return `<div class="howto">${ic('clap')}<div>Star a video (or hit <b>Produce</b>) and it lands here under <b>Waiting for script</b>.
-    Press <b>Get scripting</b> on a card and YSM writes the script on your server; it lands in Scripting, ready on the Render tab.
+    Press <b>Get scripting</b> on a card and YSM writes the script on your server; the card then moves to <b>Script ready</b> and the script is on the Render tab.
     Or, with this PC on, tell Claude <code>grab my scripts from the content machine</code> to rewrite them here under <b>Script ready</b>.</div></div>
     <div class="kanban">${PSTAGES.map(([k, label]) => { const list = items.filter(p => p.status === k);
       return `<div class="kcol"><h4>${label}<span>${list.length}</span></h4>${list.map(pCard).join('') || '<div class="note" style="padding:6px">Nothing here</div>'}</div>`; }).join('')}</div>`;
@@ -789,7 +789,8 @@ function pCard(p) {
   const s = p.source || {};
   const acts = {
     queued: `${pYsm(p)}<button class="btn small" onclick="openProduction(${p.id})">${ic('file')}Source script</button>`,
-    scripted: `<button class="btn small primary" onclick="openProduction(${p.id})">${ic('file')}Open script</button><button class="btn small" onclick="setPStatus(${p.id},'in_production')">Start production</button>`,
+    scripted: `${p.ysm && p.ysm.status === 'done' && !p.script_preview ? `<button class="btn small primary" onclick="setTab('render')">${ic('film')}Scripted: open Render</button>`
+      : `<button class="btn small primary" onclick="openProduction(${p.id})">${ic('file')}Open script</button>`}<button class="btn small" onclick="setPStatus(${p.id},'in_production')">Start production</button>`,
     in_production: `<button class="btn small" onclick="openProduction(${p.id})">${ic('file')}Script</button><button class="btn small primary" onclick="publishModal(${p.id})">${ic('check')}Published</button>`,
     published: p.my_video ? `<button class="btn small primary" onclick="openCompare('${p.my_video.id}','${s.id}')">${ic('cmp')}Compare</button><button class="btn small" onclick="openProduction(${p.id})">Script</button>` : '',
   }[p.status];

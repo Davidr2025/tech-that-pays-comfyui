@@ -70,7 +70,8 @@ videos from channels he follows, trending title phrases, his own videos vs the o
   while nothing has been started on it; removing the card unstars it.
 - **Get scripting** (Waiting for script cards): `POST /production/:id/ysm` queues a YSM run with the video's title,
   link and notes, and keeps its id in `yt_productions.ysm_run_id`. YSM saves a new record at Stage Scripting, so the
-  script shows up on the Render tab; the card itself stays in Waiting for script and says so.
+  script shows up on the Render tab. When that run is done, the card moves to **Script ready** (checked each time
+  the production list loads) with an "open Render" button.
 - **Refresh:** only when David presses Refresh (no cron). The browser sends channels in batches of 8 so each call stays short.
   Recent uploads (30 days) refresh every time and each channel's older baseline at most weekly. About 1.4 API units per channel.
 - **Content machine:** `content_machine.py` on David's PC (outside this repo) calls `api/yt.js` with
