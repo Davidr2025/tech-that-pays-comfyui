@@ -60,6 +60,10 @@ const SCHEMA = [
   `ALTER TABLE yt_saved ADD COLUMN IF NOT EXISTS pipeline_id TEXT`,
   // A job ticket for the content machine: a pipeline card (pipeline_id) it should rewrite. The card stays the record.
   `ALTER TABLE yt_productions ADD COLUMN IF NOT EXISTS ticket BOOLEAN NOT NULL DEFAULT false`,
+  // The content machine switch per pipeline card: on = the helper may rewrite it. Starring and Produce turn it on.
+  // A row with on=false remembers a card David switched off, so the seed below never turns it back on.
+  `CREATE TABLE IF NOT EXISTS yt_machine(pipeline_id TEXT PRIMARY KEY, workspace_id INT, "on" BOOLEAN NOT NULL, changed_at TIMESTAMPTZ DEFAULT now())`,
+  `INSERT INTO yt_machine(pipeline_id, workspace_id, "on") SELECT pipeline_id, workspace_id, true FROM yt_saved WHERE pipeline_id IS NOT NULL ON CONFLICT DO NOTHING`,
   `CREATE TABLE IF NOT EXISTS yt_feed_runs(id SERIAL PRIMARY KEY, day DATE, started_at TIMESTAMPTZ DEFAULT now(), finished_at TIMESTAMPTZ, info JSONB)`,
   // "Get today's ideas" leaves a request here; the helper on David's PC claims it and breaks the ideas down.
   `CREATE TABLE IF NOT EXISTS yt_feed_requests(id SERIAL PRIMARY KEY, workspace_id INT NOT NULL, status TEXT NOT NULL DEFAULT 'queued',

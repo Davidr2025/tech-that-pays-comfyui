@@ -202,6 +202,7 @@ async function toggle(id, table, b, on) {
   if (table === "yt_saved" && on) {
     const r = await videoIdea(id, b.video_id);
     await q(`UPDATE yt_saved SET pipeline_id=$1 WHERE workspace_id=$2 AND video_id=$3`, [r.item.id, id, b.video_id]);
+    await setMachine(id, r.item.id, true);
     return { ok: true, existing: !!r.existing, item: r.item };
   }
   return { ok: true };
@@ -272,6 +273,18 @@ async function productionRow(pr, full = false) {
   return d;
 }
 
+/** The content machine switch on a pipeline card (yt_machine). */
+async function setMachine(wsId, rec, on) {
+  await q(`INSERT INTO yt_machine(pipeline_id, workspace_id, "on") VALUES($1,$2,$3)
+      ON CONFLICT (pipeline_id) DO UPDATE SET "on"=EXCLUDED."on", changed_at=now()`, [rec, wsId, !!on]);
+  return { ok: true, on: !!on };
+}
+async function produceVideo(wsId, b) {
+  const r = await videoIdea(wsId, b.video_id, { format: { long: "Long", short: "Short" }[b.format] || "Long", notes: b.notes });
+  await setMachine(wsId, r.item.id, true);
+  return r;
+}
+
 /** A YouTube video's pipeline record (existing or new). Used by starring and Produce. */
 async function videoIdea(wsId, videoId, opts = {}) {
   const ws = await wsOr404(wsId);
@@ -284,13 +297,14 @@ async function videoIdea(wsId, videoId, opts = {}) {
 // Old Production cards (Neon yt_productions, before 2026-12-31) are copied once into the pipeline and then left
 // read-only: a copied card (pipeline_id set) is no longer listed here, so the content machine skips it too.
 // The content machine reads this same list, so it works on the pipeline through job tickets: every Waiting for script
-// card that has a source video and no YSM run on it gets a ticket row (ticket=true, pipeline_id = the card). Its
+// card that has a source video, its content machine switch on (yt_machine) and no YSM run on it gets a ticket row (ticket=true, pipeline_id = the card). Its
 // script goes back onto the card (productionScript). The helper itself needs no change.
 async function syncTickets() {
   for (const ws of await q(`SELECT * FROM yt_workspaces`)) {
     let board;
     try { board = await listBoard(ws); } catch (e) { console.error("tickets", ws.id, e.message); continue; }
-    const waiting = board.items.filter(i => i.column === "waiting" && i.video_id && !i.cm_script);
+    const on = new Set((await q(`SELECT pipeline_id FROM yt_machine WHERE workspace_id=$1 AND "on"`, [ws.id])).map(r => r.pipeline_id));
+    const waiting = board.items.filter(i => i.column === "waiting" && i.video_id && !i.cm_script && on.has(i.id));
     const busy = new Set((await q(`SELECT source_rec FROM yt_ysm_runs WHERE workspace_id=$1 AND status IN ('queued','working') AND source_rec IS NOT NULL`, [ws.id])).map(r => r.source_rec));
     const have = new Map((await q(`SELECT id, pipeline_id, status FROM yt_productions WHERE workspace_id=$1 AND ticket`, [ws.id])).map(r => [r.pipeline_id, r]));
     const want = new Set();
@@ -474,6 +488,8 @@ async function boardList(id) {
     const s = it.video_id && stats.get(it.video_id);
     it.video = s ? { id: s.id, title: s.title, thumb: s.thumb, channel: s.channel, views: s.views, multiplier: s.multiplier, url: s.url } : null;
   }
+  const on = new Set((await q(`SELECT pipeline_id FROM yt_machine WHERE workspace_id=$1 AND "on"`, [id])).map(r => r.pipeline_id));
+  for (const it of board.items) it.machine = on.has(it.id);
   return { ...board, ysm: runs, pc_online: st.pc_online, legacy: legacy.n };
 }
 
@@ -513,6 +529,7 @@ async function legacyCopy(id, b) {
     } else if (pid) out.already++;
     else { out.no_video++; continue; }
     await q(`UPDATE yt_productions SET pipeline_id=$1, updated_at=now() WHERE id=$2`, [pid, pr.id]);
+    if (pr.status === "queued") await setMachine(id, pid, true);   // it was in the content machine's queue
     out.done++;
   }
   out.left = (await one(`SELECT COUNT(*)::int AS n FROM yt_productions WHERE workspace_id=$1 AND pipeline_id IS NULL`, [id])).n;
@@ -593,8 +610,8 @@ const ROUTES = [
   ["POST", /^\/workspaces\/(\d+)\/unlink$/, (m, p, b) => link(N(m[1]), b, false)],
   ["GET", /^\/workspaces\/(\d+)\/ideas$/, (m, p) => ideas(N(m[1]), p)],
   ["POST", /^\/ideas\/(\d+)\/produce$/, (m, p, b) => ideaProduce(N(m[1]), b)],
-  ["POST", /^\/workspaces\/(\d+)\/pipeline$/, (m, p, b) => videoIdea(N(m[1]), b.video_id,
-    { format: { long: "Long", short: "Short" }[b.format] || "Long", notes: b.notes })],
+  ["POST", /^\/workspaces\/(\d+)\/pipeline$/, (m, p, b) => produceVideo(N(m[1]), b)],
+  ["POST", /^\/workspaces\/(\d+)\/board\/(rec[A-Za-z0-9]{14}|[0-9a-f-]{36})\/machine$/, (m, p, b) => setMachine(N(m[1]), m[2], b.on)],
   ["POST", /^\/workspaces\/(\d+)\/legacy$/, (m, p, b) => legacyCopy(N(m[1]), b || {})],
   ["GET", /^\/workspaces\/(\d+)\/board$/, m => boardList(N(m[1]))],
   ["POST", /^\/workspaces\/(\d+)\/board$/, (m, p, b) => boardCreate(N(m[1]), b)],

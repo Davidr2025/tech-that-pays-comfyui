@@ -87,7 +87,8 @@ videos from channels he follows, trending title phrases, his own videos vs the o
 - **Content machine:** `content_machine.py` on David's PC (outside this repo) calls `api/yt.js` with
   `Authorization: Bearer $CONTENT_MACHINE_TOKEN`, which only reaches the production-queue / transcript routes. Since the pipeline switch nothing new lands in that
   queue directly. Instead, a helper call to `GET /production` (no workspace) first syncs job tickets: each Waiting for script
-  pipeline card with a source video, no rewrite yet and no open YSM run gets a `yt_productions` row (`ticket`, `pipeline_id`).
+  pipeline card with a source video, its **Content machine** switch on (`yt_machine`; starring, Produce and copied
+  old waiting cards turn it on, "Add to ideas" and the rest start off), no rewrite yet and no open YSM run gets a `yt_productions` row (`ticket`, `pipeline_id`).
   Its `POST /production/:id/script` saves the text on the card as "Content Machine Script" and moves a waiting card to
   Scripting. Tickets whose card moved on or got a YSM run are set to `withdrawn`. The helper itself needs no change.
   When YouTube blocks caption downloads from Vercel, requests queue in `yt_transcript_requests` and the PC fills them.

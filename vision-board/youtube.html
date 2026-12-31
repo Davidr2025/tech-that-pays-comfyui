@@ -795,7 +795,7 @@ function productionHtml() {
   const legacy = d.legacy ? `<div class="howto" style="border-color:color-mix(in srgb,#e67700 45%,transparent)">${ic('clap')}<div><b>${d.legacy} card${d.legacy > 1 ? 's' : ''} from the old Production list</b> ${d.legacy > 1 ? 'are' : 'is'} not in the pipeline yet, so ${d.legacy > 1 ? 'they are' : 'it is'} not shown here.
     <button class="btn small primary" style="margin-left:8px" onclick="legacyModal()">Check and copy them in</button></div></div>` : '';
   return `<div class="ihead">${ic('clap')}<span>Every video for ${esc(d.channel)} from idea to live, the same records as the Video pipeline board.
-      Star a video, hit <b>Produce</b>, add an idea or run YSM: it lands in <b>Waiting for script</b>. <b>Get scripting</b> has YSM fill in that same card and move it to <b>Script ready</b>, then the Render tab takes it. Or tell Claude <code>grab my scripts from the content machine</code>: it rewrites waiting cards that have a source video and puts each rewrite on its card.</span>
+      Star a video, hit <b>Produce</b>, add an idea or run YSM: it lands in <b>Waiting for script</b>. <b>Get scripting</b> has YSM fill in that same card and move it to <b>Script ready</b>, then the Render tab takes it. Or tell Claude <code>grab my scripts from the content machine</code>: it rewrites waiting cards whose <b>Content machine</b> switch is on (starred and Produce cards start on) and puts each rewrite on its card.</span>
       <span style="flex:1"></span>${d.pc_online ? `<span class="pill good" title="The Content Machine helper on your server is running: YSM jobs start within a minute">Helper running</span>` : `<span class="pill bad" title="The helper on your server isn't checking in. Tell Claude: the Content Machine helper is offline.">Helper offline</span>`}
       <button class="btn" onclick="ysmModal()">${ic('bulb')}Run YSM</button><button class="btn primary" onclick="newIdeaModal()">${ic('plus')}New idea</button></div>
     ${legacy}${ysmPanel(d)}
@@ -809,7 +809,8 @@ function bCard(i) {
   const s = i.video, th = recThumb(i), run = runFor(i.id), ref = s?.url || (i.video_id ? `https://www.youtube.com/watch?v=${i.video_id}` : /^https?:/.test(i.reference) ? i.reference : '');
   const acts = {
     waiting: run ? '' : `<button class="btn small primary" onclick="scriptIt('${i.id}')" title="YSM researches it and writes titles, a thumbnail and the script into this same record">${ic('file')}Get scripting</button>
-      <button class="btn small" onclick="boardStage('${i.id}', 'Scripting')" title="Move it to Script ready without running YSM">Move to Script ready</button>`,
+      <button class="btn small" onclick="boardStage('${i.id}', 'Scripting')" title="Move it to Script ready without running YSM">Move to Script ready</button>
+      ${i.video_id ? `<button class="btn small ${i.machine ? 'on' : ''}" onclick="toggleMachine('${i.id}')" title="${i.machine ? 'On: the content machine rewrites this video next time you say “grab my scripts from the content machine”. Click to turn off.' : 'Off: the content machine skips this card. Click to have it rewrite the source video.'}">${ic('clap')}Content machine: ${i.machine ? 'on' : 'off'}</button>` : ''}`,
     scripted: `${i.cm_script ? `<button class="btn small" onclick="cmScript('${i.id}')" title="The content machine's rewrite of the source video">${ic('file')}Rewrite</button>` : ''}<button class="btn small primary" onclick="setTab('render')">${ic('film')}Open Render</button>`,
     producing: `<button class="btn small" onclick="setTab('render')">${ic('film')}Open Render</button>`,
     live: i.published_url || i.final_url ? `<a class="btn small primary" href="${esc(i.published_url || i.final_url)}" target="_blank" rel="noopener">${ic('ext')}Watch</a>` : '',
@@ -822,6 +823,12 @@ function bCard(i) {
       ${i.angle ? `<div class="nt">${esc(i.angle.length > 160 ? i.angle.slice(0, 160) + '…' : i.angle)}</div>` : ''}
       ${run ? `<div class="running"><div class="spin"></div>${esc(ysmLast(run))}</div>` : ''}
       <div class="ka">${acts}<span style="flex:1"></span>${ref ? `<a class="btn small ghost" href="${esc(ref)}" target="_blank" rel="noopener" title="Reference video">${ic('ext')}</a>` : ''}<a class="btn small ghost" href="${esc(i.url)}" target="_blank" rel="noopener" title="Open the record">${ic('link')}</a>${i.column === 'waiting' && !run ? `<button class="btn small ghost" title="Move to Delete (the pipeline's review column)" onclick="if(confirm('Move this to the Delete column of the Video pipeline?')) boardStage('${i.id}', 'Delete')">${ic('trash')}</button>` : ''}</div></div></div>`;
+}
+async function toggleMachine(id) {
+  const i = st.board.items.find(x => x.id === id);
+  try { const r = await api(`/workspaces/${st.wsId}/board/${id}/machine`, { method: 'POST', body: { on: !i.machine } });
+    i.machine = r.on; render(); toast(r.on ? 'The content machine will rewrite this one' : 'The content machine will skip this one', 3500);
+  } catch (e) { toast(e.message); }
 }
 function cmScript(id) {
   const i = st.board.items.find(x => x.id === id), m = document.getElementById('modal');
