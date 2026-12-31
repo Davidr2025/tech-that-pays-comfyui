@@ -45,7 +45,8 @@ const BOARD_COLUMNS = [
   ["producing", "In production", ["Start Production", "Production", "Creation In Progress", "Render Failed", "Editing"]],
   ["live", "Done / Live", ["Done", "Live", "Tracking"]],
 ];
-const BOARD_FIELDS = [...FIELDS, "Final Thumbnail URL", "Thumbnail Concept 1", "Final Video URL", "Published Video URL"];
+const BOARD_FIELDS = [...FIELDS, "Final Thumbnail URL", "Thumbnail Concept 1", "Final Video URL", "Published Video URL", "Content Machine Script"];
+const WAITING_STAGES = BOARD_COLUMNS[0][2];
 const url = s => (/^https?:\/\//.test(s || "") ? s : null);
 /** The YouTube video a reference points at: a watch / youtu.be / shorts link, or a bare id with a digit in it. */
 export function ytId(ref) {
@@ -62,7 +63,7 @@ export async function listBoard(ws) {
   const items = (await store.list([...col.keys()], BOARD_FIELDS)).map(r => {
     const f = r.fields || {}, it = toItem(r, store);
     return { ...it, column: col.get(it.stage), video_id: ytId(it.reference), thumb: url(f["Final Thumbnail URL"]) || url(f["Thumbnail Concept 1"]),
-      final_url: url(f["Final Video URL"]), published_url: url(f["Published Video URL"]) };
+      final_url: url(f["Final Video URL"]), published_url: url(f["Published Video URL"]), cm_script: f["Content Machine Script"] || "" };
   });
   items.sort((a, b) => (b.date || "").localeCompare(a.date || ""));
   return { channel: ch.label, table: ch.table, store: store.kind, columns: BOARD_COLUMNS.map(([key, label, stages]) => ({ key, label, stages })), items };
@@ -80,6 +81,19 @@ export async function ideaForVideo(ws, v, { format = "Long", notes = "", stage =
   // Fields without a column of their own (kept in research_extra) only exist in Supabase.
   if (store.kind === "supabase") for (const [k, val] of Object.entries(extra)) if (val) fields[k] = String(val).slice(0, 100000);
   return { ok: true, item: toItem(await store.create(fields), store) };
+}
+
+/** The content machine's rewrite for a pipeline card: kept on the record, and a waiting card moves to Scripting
+ *  (Script ready). A card that has already moved on keeps its stage. */
+export async function saveMachineScript(ws, recId, script) {
+  if (!isRecordId(recId)) return { error: "Bad record id", status: 400 };
+  const store = await storeFor(channelFor(ws).table);
+  const rec = await store.get(recId);
+  const fields = {};
+  if (store.kind === "supabase") fields["Content Machine Script"] = String(script).slice(0, 100000);
+  if (WAITING_STAGES.includes(rec.fields?.Stage)) fields.Stage = "Scripting";
+  if (Object.keys(fields).length) await store.patch(recId, fields);
+  return { ok: true, stage: fields.Stage || rec.fields?.Stage };
 }
 
 /** Every Ideas-stage record for this workspace's channel, newest first. */

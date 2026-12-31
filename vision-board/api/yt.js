@@ -6,7 +6,7 @@ import { q, one, bulkInsert } from "../lib/yt/db.js";
 import {
   QuotaError, quotaToday, resolveChannel, fetchChannels, refreshChannels, searchYouTube, ensureVideo, getTranscript, paragraphs,
 } from "../lib/yt/youtube.js";
-import { listBoard, createIdea, setStage, ideaForVideo, channelFor } from "../lib/yt/pipeline.js";
+import { listBoard, createIdea, setStage, ideaForVideo, channelFor, saveMachineScript } from "../lib/yt/pipeline.js";
 import { storeFor } from "../lib/yt/store.js";
 import { queueYsm, listYsm, cancelYsm, nextYsm, ysmProgress, ysmDone } from "../lib/yt/ysm.js";
 import * as rnd from "../lib/yt/render.js";
@@ -283,12 +283,38 @@ async function videoIdea(wsId, videoId, opts = {}) {
 
 // Old Production cards (Neon yt_productions, before 2026-12-31) are copied once into the pipeline and then left
 // read-only: a copied card (pipeline_id set) is no longer listed here, so the content machine skips it too.
+// The content machine reads this same list, so it works on the pipeline through job tickets: every Waiting for script
+// card that has a source video and no YSM run on it gets a ticket row (ticket=true, pipeline_id = the card). Its
+// script goes back onto the card (productionScript). The helper itself needs no change.
+async function syncTickets() {
+  for (const ws of await q(`SELECT * FROM yt_workspaces`)) {
+    let board;
+    try { board = await listBoard(ws); } catch (e) { console.error("tickets", ws.id, e.message); continue; }
+    const waiting = board.items.filter(i => i.column === "waiting" && i.video_id && !i.cm_script);
+    const busy = new Set((await q(`SELECT source_rec FROM yt_ysm_runs WHERE workspace_id=$1 AND status IN ('queued','working') AND source_rec IS NOT NULL`, [ws.id])).map(r => r.source_rec));
+    const have = new Map((await q(`SELECT id, pipeline_id, status FROM yt_productions WHERE workspace_id=$1 AND ticket`, [ws.id])).map(r => [r.pipeline_id, r]));
+    const want = new Set();
+    for (const i of waiting) {
+      if (busy.has(i.id)) continue;
+      want.add(i.id);
+      const t = have.get(i.id);
+      if (!t) await q(`INSERT INTO yt_productions(workspace_id, source_video_id, format, status, notes, pipeline_id, ticket)
+          VALUES($1,$2,$3,'queued',$4,$5,true)`, [ws.id, i.video_id, i.format === "Short" ? "short" : "long", [i.angle, i.notes].filter(Boolean).join("\n\n"), i.id]);
+      else if (t.status === "withdrawn") await q(`UPDATE yt_productions SET status='queued', updated_at=now() WHERE id=$1`, [t.id]);
+    }
+    // A card that moved on, got a YSM run, or was deleted is taken off the content machine's list.
+    for (const [rec, t] of have) if (t.status === "queued" && !want.has(rec))
+      await q(`UPDATE yt_productions SET status='withdrawn', updated_at=now() WHERE id=$1`, [t.id]);
+  }
+}
+
 async function productions(p) {
+  if (!p.get("workspace")) await syncTickets();
   // A card whose Get scripting run has finished moves from Waiting for script to Script ready
   // (before any listing, so the content machine never picks it up as still waiting).
   await q(`UPDATE yt_productions p SET status='scripted', scripted_at=COALESCE(p.scripted_at, r.finished_at, now()), updated_at=now()
       FROM yt_ysm_runs r WHERE p.ysm_run_id=r.id AND r.status='done' AND p.status='queued'`);
-  const conds = ["pipeline_id IS NULL"], args = [];
+  const conds = ["(pipeline_id IS NULL OR ticket)"], args = [];
   if (p.get("status")) { args.push(p.get("status")); conds.push(`status=$${args.length}`); }
   if (p.get("workspace")) { args.push(+p.get("workspace")); conds.push(`workspace_id=$${args.length}`); }
   const rows = await q(`SELECT * FROM yt_productions WHERE ${conds.join(" AND ")} ORDER BY created_at DESC`, args);
@@ -364,8 +390,10 @@ async function productionScript(pid, b) {
   const script = (b.script || "").trim();
   if (!script) throw new HttpError(400, "script is empty");
   const r = await q(`UPDATE yt_productions SET script=$1, scripted_at=now(), updated_at=now(),
-                     status = CASE WHEN status='queued' THEN 'scripted' ELSE status END WHERE id=$2 RETURNING id`, [script, pid]);
+                     status = CASE WHEN status IN ('queued','withdrawn') THEN 'scripted' ELSE status END WHERE id=$2 RETURNING *`, [script, pid]);
   if (!r.length) throw new HttpError(404, "Production item not found");
+  // A ticket's script belongs on its pipeline card, which then moves to Script ready.
+  if (r[0].ticket && r[0].pipeline_id) return { ok: true, pipeline: ok(await saveMachineScript(await wsOr404(r[0].workspace_id), r[0].pipeline_id, script)) };
   return { ok: true };
 }
 

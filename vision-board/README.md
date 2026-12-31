@@ -86,7 +86,10 @@ videos from channels he follows, trending title phrases, his own videos vs the o
   Recent uploads (30 days) refresh every time and each channel's older baseline at most weekly. About 1.4 API units per channel.
 - **Content machine:** `content_machine.py` on David's PC (outside this repo) calls `api/yt.js` with
   `Authorization: Bearer $CONTENT_MACHINE_TOKEN`, which only reaches the production-queue / transcript routes. Since the pipeline switch nothing new lands in that
-  queue: the content machine needs updating to read Ideas records from the pipeline and write its script into the record.
+  queue directly. Instead, a helper call to `GET /production` (no workspace) first syncs job tickets: each Waiting for script
+  pipeline card with a source video, no rewrite yet and no open YSM run gets a `yt_productions` row (`ticket`, `pipeline_id`).
+  Its `POST /production/:id/script` saves the text on the card as "Content Machine Script" and moves a waiting card to
+  Scripting. Tickets whose card moved on or got a YSM run are set to `withdrawn`. The helper itself needs no change.
   When YouTube blocks caption downloads from Vercel, requests queue in `yt_transcript_requests` and the PC fills them.
 - **Env vars:** `DATABASE_URL` (added by the Neon integration), `YOUTUBE_API_KEY`, `CONTENT_MACHINE_TOKEN`.
 - **My videos analytics** (`lib/yt/analytics.js`): impressions, CTR, average view duration and watch time for the last
