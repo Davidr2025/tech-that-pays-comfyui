@@ -61,6 +61,8 @@ main{min-width:0;display:flex;flex-direction:column}
 @keyframes sp{to{transform:rotate(360deg)}}
 
 .tabs{display:flex;gap:4px;padding:16px 28px 0;border-bottom:1px solid var(--line);overflow-x:auto}
+.tabs .tgrp{align-self:center;flex:none;font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--faint);padding:0 6px 8px 0}
+.tabs .tsep{flex:none;width:1px;margin:4px 8px 10px;background:var(--line)}
 .tab{padding:9px 14px;border:none;background:none;color:var(--mut);font-weight:600;border-bottom:2px solid transparent;margin-bottom:-1px;display:flex;gap:7px;align-items:center;white-space:nowrap}
 .tab:hover{color:var(--fg)} .tab.active{color:var(--fg);border-bottom-color:var(--acc)}
 .tab .ct{font-size:11.5px;background:var(--line);border-radius:10px;padding:0 7px;color:var(--mut);font-weight:600}
@@ -405,7 +407,7 @@ const SORTS = [['explode_score','Explode score'],['multiplier','Outlier ×'],['a
   ['views','Views'],['views_per_sub','Views per sub'],['momentum','Momentum'],['recent_vph','Views/hour now'],['newest','Newest'],['engagement','Engagement']];
 
 const st = {
-  workspaces: [], wsId: +localStorage.wsId || null, tab: localStorage.tab || 'ideas',
+  workspaces: [], wsId: +localStorage.wsId || null, tab: localStorage.tab === 'saved' ? 'production' : localStorage.tab || 'ideas',
   videos: [], transcripts: new Set(), topics: [], channels: [], job: {}, quota: {},
   f: Object.assign({ q: '', format: 'long', minMult: 1, maxAge: 14, maxSubs: Infinity, minViews: 1000, sort: 'explode_score', showHidden: false }, {}),
   chQ: '', loading: false, ideas: null, ideaDay: null, feedRunning: false, my: null, prod: [], schedule: {}, queued: 0,
@@ -430,7 +432,7 @@ async function loadTab() {
     else if (st.tab === 'render') st.rend = await api(`/workspaces/${w.id}/render`);
     else if (st.tab === 'thumbs') { st.thumbs = await api(`/workspaces/${w.id}/thumbs`); setTimeout(thumbPoll); }
     else if (st.tab === 'ideas') st.ideas = await api(`/workspaces/${w.id}/ideas${st.ideaDay ? '?day=' + st.ideaDay : ''}`);
-    else if (st.tab === 'production') st.prod = (await api(`/production?workspace=${w.id}`)).items;
+    else if (st.tab === 'production') { const d = await api(`/production?workspace=${w.id}`); st.prod = d.items; st.prodPc = d.pc_online; }
     else { const r = await api(`/workspaces/${w.id}/videos?days=90`); st.videos = r.videos; st.transcripts = new Set(r.has_transcript); }
   } catch (e) { toast(e.message); }
   st.loading = false; render();
@@ -508,19 +510,20 @@ function render() {
         <button class="btn primary" id="scanBtn" onclick="scanNow()" title="Pull live numbers for every channel in this workspace (about 2 API units per channel)">${ic('refresh')}Refresh</button></div>
     </div>
     <div class="tabs">
+      <span class="tgrp">Data</span>
       ${tabBtn('ideas', 'bulb', "Today's ideas", st.ideas && st.ideas.day === st.ideas.today ? st.ideas.items.filter(i => i.status === 'ready').length || undefined : undefined)}
       ${tabBtn('board', 'board', 'Ideas board', st.board ? st.board.items.length : undefined)}
-      ${tabBtn('render', 'film', 'Render', st.rend ? st.rend.queue.length || undefined : undefined)}
-      ${tabBtn('thumbs', 'image', 'Thumbnails', st.thumbs ? st.thumbs.videos.length || undefined : undefined)}
       ${tabBtn('explode', 'fire', 'About to explode', c.explode)}
       ${tabBtn('outliers', 'trend', 'Proven outliers', c.outliers)}
       ${tabBtn('trends', 'hash', 'Trending topics')}
-      ${tabBtn('saved', 'star', 'Saved ideas', c.saved)}
-      ${tabBtn('myvideos', 'user', 'My videos')}
+      <span class="tsep"></span>
       ${tabBtn('production', 'clap', 'Production', st.queued || undefined)}
+      ${tabBtn('thumbs', 'image', 'Thumbnails', st.thumbs ? st.thumbs.videos.length || undefined : undefined)}
+      ${tabBtn('render', 'film', 'Render', st.rend ? st.rend.queue.length || undefined : undefined)}
+      ${tabBtn('myvideos', 'user', 'My videos')}
       ${tabBtn('channels', 'users', 'Channels I follow', w.channel_count)}
     </div>
-    ${['explode','outliers','saved'].includes(st.tab) ? filtersHtml() : ''}
+    ${['explode','outliers'].includes(st.tab) ? filtersHtml() : ''}
     <div id="content">${st.loading ? `<div class="empty"><div class="spin" style="margin:auto"></div></div>` : contentHtml()}</div>`;
   renderJob(); bindFilters();
 }
@@ -594,7 +597,7 @@ function card(v, main) {
       </div>
       <div class="acts">
         <button class="btn" onclick="openVideo('${v.id}', true)" title="Get the script">${ic('file')}Script</button>
-        <button class="btn ${v.saved ? 'on' : ''}" onclick="toggleSave('${v.id}')" title="Save idea">${ic('star')}${v.saved ? 'Saved' : 'Save'}</button>
+        <button class="btn ${v.saved ? 'on' : ''}" onclick="toggleSave('${v.id}')" title="Save: puts it in Production under Waiting for script">${ic('star')}${v.saved ? 'Saved' : 'Save'}</button>
         <button class="btn" onclick="produceModal('${v.id}')" title="Send to production: Claude rewrites it in your voice">${ic('clap')}Produce</button>
         <span class="sp"></span>
         <button class="btn" onclick="toggleHide('${v.id}')" title="${v.hidden ? 'Unhide' : 'Not interested'}">${ic('eyeoff')}</button>
@@ -776,15 +779,16 @@ async function openCompare(mine, orig, scripts = false) {
 const PSTAGES = [['queued', 'Waiting for script'], ['scripted', 'Script ready'], ['in_production', 'In production'], ['published', 'Published']];
 function productionHtml() {
   const items = st.prod;
-  return `<div class="howto">${ic('clap')}<div>Hit <b>Produce</b> on any video to queue it here. Then, with this PC on, tell Claude <code>grab my scripts from the content machine</code>.
-    It pulls each queued video's script, rewrites it in your voice with your script skill, and puts it back here under <b>Script ready</b>.</div></div>
+  return `<div class="howto">${ic('clap')}<div>Star a video (or hit <b>Produce</b>) and it lands here under <b>Waiting for script</b>.
+    Press <b>Get scripting</b> on a card and YSM writes the script on your server; it lands in Scripting, ready on the Render tab.
+    Or, with this PC on, tell Claude <code>grab my scripts from the content machine</code> to rewrite them here under <b>Script ready</b>.</div></div>
     <div class="kanban">${PSTAGES.map(([k, label]) => { const list = items.filter(p => p.status === k);
       return `<div class="kcol"><h4>${label}<span>${list.length}</span></h4>${list.map(pCard).join('') || '<div class="note" style="padding:6px">Nothing here</div>'}</div>`; }).join('')}</div>`;
 }
 function pCard(p) {
   const s = p.source || {};
   const acts = {
-    queued: `<button class="btn small" onclick="openProduction(${p.id})">${ic('file')}Source script</button>`,
+    queued: `${pYsm(p)}<button class="btn small" onclick="openProduction(${p.id})">${ic('file')}Source script</button>`,
     scripted: `<button class="btn small primary" onclick="openProduction(${p.id})">${ic('file')}Open script</button><button class="btn small" onclick="setPStatus(${p.id},'in_production')">Start production</button>`,
     in_production: `<button class="btn small" onclick="openProduction(${p.id})">${ic('file')}Script</button><button class="btn small primary" onclick="publishModal(${p.id})">${ic('check')}Published</button>`,
     published: p.my_video ? `<button class="btn small primary" onclick="openCompare('${p.my_video.id}','${s.id}')">${ic('cmp')}Compare</button><button class="btn small" onclick="openProduction(${p.id})">Script</button>` : '',
@@ -795,6 +799,27 @@ function pCard(p) {
       ${p.notes ? `<div class="nt">“${esc(p.notes)}”</div>` : ''}
       ${p.my_video ? `<div class="note">Yours: <a href="${esc(p.my_video.url)}" target="_blank" style="color:var(--acc)">${esc(p.my_video.title)}</a> · ${fmt(p.my_video.views)} views</div>` : ''}
       <div class="ka">${acts}<span style="flex:1"></span><button class="btn small ghost" title="Remove" onclick="deleteProduction(${p.id})">${ic('trash')}</button></div></div></div>`;
+}
+// Waiting for script: "Get scripting" queues YSM for the card; once queued the card shows how that run is going.
+function pYsm(p) {
+  const r = p.ysm;
+  if (r && ['queued', 'working'].includes(r.status)) return `<span class="note" style="align-self:center">${r.status === 'working' ? 'YSM is scripting…' : 'Waiting for your server…'}</span>`;
+  if (r && r.status === 'done') return `<button class="btn small primary" onclick="setTab('render')">${ic('film')}Scripted: open Render</button>`;
+  const again = r && r.status === 'failed';
+  return `<button class="btn small primary" onclick="getScripting(${p.id})" ${again && r.error ? `title="Last try: ${esc(r.error)}"` : ''}>${ic('file')}${again ? 'Try scripting again' : 'Get scripting'}</button>`;
+}
+function getScripting(id) {
+  const p = st.prod.find(x => x.id === id), s = (p && p.source) || {}, m = document.getElementById('modal');
+  m.innerHTML = `<h3>Get scripting</h3><div class="note" style="margin:-8px 0 4px">${esc(s.title || 'This video')}</div>${ysmCost}
+    <div class="note" style="margin-bottom:12px">YSM works from this video's title${p && p.notes ? ' and your notes' : ''} and saves a new record at Stage Scripting.</div>
+    ${ysmSteps('Get scripting', st.prodPc)}
+    <div class="ft"><span class="sp"></span><button class="btn" onclick="closeAll()">Cancel</button><button class="btn primary" id="gsGo">${ic('file')}Get scripting</button></div>`;
+  m.classList.add('on'); document.getElementById('scrim').classList.add('on');
+  document.getElementById('gsGo').onclick = async () => {
+    try { const r = await api(`/production/${id}/ysm`, { method: 'POST' });
+      closeAll(); toast(r.existing ? 'YSM is already on this one' : st.prodPc ? 'Queued. It starts within a minute.' : 'Queued, but the helper on your server is offline. Tell Claude.', 7000); loadTab();
+    } catch (e) { toast(e.message); }
+  };
 }
 function produceModal(vid) {
   const v = st.videos.find(x => x.id === vid), m = document.getElementById('modal');
@@ -1040,10 +1065,10 @@ const ysmLast = r => r.status === 'queued' ? (st.board?.pc_online ? 'Starting wi
   : (r.stages.at(-1)?.text || 'Starting…');
 // v2 (2026-12-22): the helper runs on the VPS all the time, so there is no PC step any more.
 const PC_STEP = 'The helper on your server is offline right now. Tell Claude: the Content Machine helper is offline.';
-function ysmSteps(verb) {
+function ysmSteps(verb, online = st.board?.pc_online) {
   return `<div class="fld"><label>How it runs</label><ol style="margin:0;padding-left:20px;font-size:13px;line-height:1.6">
     <li>Press <b>${verb}</b> below. The job waits on this board.</li>
-    <li>${st.board?.pc_online ? 'It starts within a minute on your server. Nothing to do on your PC: it can be off.' : PC_STEP}</li>
+    <li>${online ? 'It starts within a minute on your server. Nothing to do on your PC: it can be off.' : PC_STEP}</li>
     <li>Watch each step appear here. When it says <b>Saved to Scripting</b>, the script is on the video's card.</li></ol></div>`;
 }
 function ysmPanel(d) {
@@ -1426,7 +1451,8 @@ async function removeChannel(id) {
 async function toggleSave(id) {
   const v = st.videos.find(x => x.id === id); if (!v) return;
   try { await api(`/workspaces/${st.wsId}/${v.saved ? 'unsave' : 'saved'}`, { method: 'POST', body: { video_id: id } });
-    v.saved = !v.saved; ws().saved_count += v.saved ? 1 : -1; renderSide(); render(); if (document.getElementById('drawer').classList.contains('on')) openVideo(id);
+    v.saved = !v.saved; ws().saved_count += v.saved ? 1 : -1; renderSide(); render(); loadState();
+    toast(v.saved ? 'Saved: it is in Production under Waiting for script' : 'Unsaved: taken off Waiting for script if nothing was started on it', 4000); if (document.getElementById('drawer').classList.contains('on')) openVideo(id);
   } catch (e) { toast(e.message); }
 }
 async function toggleHide(id) {

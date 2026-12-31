@@ -64,6 +64,13 @@ videos from channels he follows, trending title phrases, his own videos vs the o
 - **Data:** public YouTube Data API numbers, stored in **Neon Postgres** (`lib/yt/db.js`, tables `yt_*`),
   not Airtable. It tracks thousands of videos and their view history, beyond Airtable's record and rate limits.
 - **API:** one function, `api/yt.js`, routed by `?r=/path`. No `vercel.json` changes.
+- **Tabs, in process order:** Data (Today's ideas, Ideas board, About to explode, Proven outliers, Trending topics),
+  then Production, Thumbnails, Render, My videos, Channels I follow. There is no Saved ideas tab: starring a video
+  (`yt_saved`) also puts it in `yt_productions` at **Waiting for script** (long format). Unstarring takes it off again
+  while nothing has been started on it; removing the card unstars it.
+- **Get scripting** (Waiting for script cards): `POST /production/:id/ysm` queues a YSM run with the video's title,
+  link and notes, and keeps its id in `yt_productions.ysm_run_id`. YSM saves a new record at Stage Scripting, so the
+  script shows up on the Render tab; the card itself stays in Waiting for script and says so.
 - **Refresh:** only when David presses Refresh (no cron). The browser sends channels in batches of 8 so each call stays short.
   Recent uploads (30 days) refresh every time and each channel's older baseline at most weekly. About 1.4 API units per channel.
 - **Content machine:** `content_machine.py` on David's PC (outside this repo) calls `api/yt.js` with

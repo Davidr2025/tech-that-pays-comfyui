@@ -196,6 +196,12 @@ async function toggle(id, table, b, on) {
   if (!b.video_id) throw new HttpError(400, "video_id missing");
   if (on) await q(`INSERT INTO ${table}(workspace_id, video_id) VALUES($1,$2) ON CONFLICT DO NOTHING`, [id, b.video_id]);
   else await q(`DELETE FROM ${table} WHERE workspace_id=$1 AND video_id=$2`, [id, b.video_id]);
+  if (table === "yt_saved") {
+    // Saving puts the video under Production > Waiting for script; unsaving takes it off again while nothing has been done with it.
+    if (on) await queueSaved(id);
+    else await q(`DELETE FROM yt_productions WHERE workspace_id=$1 AND source_video_id=$2 AND status='queued'
+        AND (script IS NULL OR script='') AND ysm_run_id IS NULL`, [id, b.video_id]);
+  }
   return { ok: true };
 }
 
@@ -264,12 +270,47 @@ async function productionRow(pr, full = false) {
   return d;
 }
 
+// A saved (starred) video sits in production under "Waiting for script". Saving queues it; this also picks up
+// videos saved before that, once: a video already in production (in any column, published included) is left alone.
+async function queueSaved(wsId) {
+  await q(`INSERT INTO yt_productions(workspace_id, source_video_id, format, status, notes)
+      SELECT s.workspace_id, s.video_id, 'long', 'queued', '' FROM yt_saved s
+      WHERE s.workspace_id=$1 AND NOT EXISTS (SELECT 1 FROM yt_productions p WHERE p.workspace_id=s.workspace_id AND p.source_video_id=s.video_id)
+      ORDER BY s.saved_at`, [wsId]);
+}
+
 async function productions(p) {
+  if (p.get("workspace")) await queueSaved(+p.get("workspace"));
   const conds = [], args = [];
   if (p.get("status")) { args.push(p.get("status")); conds.push(`status=$${args.length}`); }
   if (p.get("workspace")) { args.push(+p.get("workspace")); conds.push(`workspace_id=$${args.length}`); }
   const rows = await q(`SELECT * FROM yt_productions ${conds.length ? "WHERE " + conds.join(" AND ") : ""} ORDER BY created_at DESC`, args);
-  return { items: await Promise.all(rows.map(r => productionRow(r))) };
+  const items = await Promise.all(rows.map(r => productionRow(r)));
+  const runIds = rows.map(r => r.ysm_run_id).filter(Boolean);
+  if (runIds.length) {
+    const runs = new Map((await q(`SELECT id, status, error FROM yt_ysm_runs WHERE id = ANY($1::int[])`, [runIds])).map(r => [r.id, r]));
+    for (const it of items) if (it.ysm_run_id) it.ysm = runs.get(it.ysm_run_id) || null;
+  }
+  const out = { items };
+  if (p.get("workspace")) out.pc_online = (await feedStatus(+p.get("workspace"))).pc_online;
+  return out;
+}
+
+/** "Get scripting" on a Waiting for script card: queue a YSM run for that video and remember it on the card. */
+async function productionYsm(pid) {
+  const pr = await one(`SELECT * FROM yt_productions WHERE id=$1`, [pid]);
+  if (!pr) throw new HttpError(404, "Production item not found");
+  if (pr.ysm_run_id) {
+    const open = await one(`SELECT * FROM yt_ysm_runs WHERE id=$1 AND status IN ('queued','working')`, [pr.ysm_run_id]);
+    if (open) return { existing: true, run_id: open.id };
+  }
+  const s = pr.source_video_id ? await videoStats(pr.source_video_id) : null;
+  if (!s) throw new HttpError(400, "This card's video is not in the database any more");
+  const topic = [`${s.title}${pr.format === "short" ? " (as a Short)" : ""}`,
+    `Remix of ${s.channel}'s video https://www.youtube.com/watch?v=${s.id}`, pr.notes ? `Notes: ${pr.notes}` : ""].filter(Boolean).join(". ");
+  const r = ok(await queueYsm(await wsOr404(pr.workspace_id), { topic }));
+  await q(`UPDATE yt_productions SET ysm_run_id=$1, updated_at=now() WHERE id=$2`, [r.run.id, pid]);
+  return { ok: true, run_id: r.run.id };
 }
 
 async function productionGet(pid, p) {
@@ -522,7 +563,13 @@ const ROUTES = [
   ["POST", /^\/workspaces\/(\d+)\/production$/, (m, p, b) => productionCreate(N(m[1]), b)],
   ["PATCH", /^\/production\/(\d+)$/, (m, p, b) => productionUpdate(N(m[1]), b)],
   ["POST", /^\/production\/(\d+)\/script$/, (m, p, b) => productionScript(N(m[1]), b)],
-  ["DELETE", /^\/production\/(\d+)$/, async m => { await q(`DELETE FROM yt_productions WHERE id=$1`, [N(m[1])]); return { ok: true }; }],
+  ["POST", /^\/production\/(\d+)\/ysm$/, m => productionYsm(N(m[1]))],
+  // Removing a card also unstars its video, so it isn't queued again as a saved idea.
+  ["DELETE", /^\/production\/(\d+)$/, async m => {
+    const pr = await one(`DELETE FROM yt_productions WHERE id=$1 RETURNING workspace_id, source_video_id`, [N(m[1])]);
+    if (pr) await q(`DELETE FROM yt_saved WHERE workspace_id=$1 AND video_id=$2`, [pr.workspace_id, pr.source_video_id]);
+    return { ok: true };
+  }],
   ["GET", /^\/transcript-requests$/, async () => ({ items: await q(`SELECT video_id, requested_at FROM yt_transcript_requests ORDER BY requested_at`) })],
   ["POST", /^\/transcripts$/, (m, p, b) => uploadTranscript(b)],
   ["POST", /^\/import$/, (m, p, b) => importRows(b)],
