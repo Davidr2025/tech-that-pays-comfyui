@@ -438,7 +438,7 @@ async function loadTab() {
   st.loading = false; render();
 }
 function setTab(t) {
-  st.tab = t; localStorage.tab = t;
+  st.tab = t; localStorage.tab = t; if (t === 'explode' || t === 'outliers') localStorage.omode = t;
   if (TAB_DEFAULTS[t]) Object.assign(st.f, TAB_DEFAULTS[t]);
   loadTab();
 }
@@ -513,8 +513,7 @@ function render() {
       <span class="tgrp">Data</span>
       ${tabBtn('ideas', 'bulb', "Today's ideas", st.ideas && st.ideas.day === st.ideas.today ? st.ideas.items.filter(i => i.status === 'ready').length || undefined : undefined)}
       ${tabBtn('board', 'board', 'Ideas board', st.board ? st.board.items.length : undefined)}
-      ${tabBtn('explode', 'fire', 'About to explode', c.explode)}
-      ${tabBtn('outliers', 'trend', 'Proven outliers', c.outliers)}
+      ${outliersTab(c)}
       ${tabBtn('trends', 'hash', 'Trending topics')}
       <span class="tsep"></span>
       ${tabBtn('production', 'clap', 'Production', st.queued || undefined)}
@@ -527,6 +526,13 @@ function render() {
     <div id="content">${st.loading ? `<div class="empty"><div class="spin" style="margin:auto"></div></div>` : contentHtml()}</div>`;
   renderJob(); bindFilters();
 }
+// One "Outliers" tab with two modes: Early risers (tab id 'explode') and Proven ('outliers'), each with its own rules and defaults.
+const OMODES = [['explode', 'Early risers', 'Videos 12 hours to 14 days old taking off now: explode score of at least 1.5'], ['outliers', 'Proven', 'Videos up to 30 days old already at 3× their channel\'s usual views or more']];
+function outliersTab(c) {
+  const on = ['explode', 'outliers'].includes(st.tab), mode = on ? st.tab : (localStorage.omode || 'explode');
+  return `<button class="tab ${on ? 'active' : ''}" data-tab="${mode}" onclick="setTab('${mode}')">${ic('trend')}Outliers${c[mode] ? `<span class="ct">${c[mode]}</span>` : ''}</button>`;
+}
+const omodeHtml = () => `<div class="seg" title="${esc(OMODES.find(m => m[0] === st.tab)[2])}">${OMODES.map(([k, l, t]) => `<button class="${st.tab === k ? 'on' : ''}" title="${esc(t)}" onclick="setTab('${k}')">${l}</button>`).join('')}</div>`;
 const tabBtn = (id, icon, label, ct) => `<button class="tab ${st.tab === id ? 'active' : ''}" data-tab="${id}" onclick="setTab('${id}')">${ic(icon)}${label}${ct !== undefined && ct !== '' ? `<span class="ct">${ct}</span>` : ''}</button>`;
 
 function filtersHtml() {
@@ -540,7 +546,7 @@ function filtersHtml() {
     <div class="f"><label>Min views <b id="lb-views">${S.views.show(f.minViews)}</b></label><input type="range" id="fs-views" min="0" max="100" value="${S.views.from(f.minViews)}"></div>
     <div class="f"><label>Format</label><div class="seg">${[['long','Long'],['short','Shorts'],['both','Both']].map(([k,l]) => `<button class="${f.format===k?'on':''}" data-fmt="${k}">${l}</button>`).join('')}</div></div>
   </div>
-  <div class="row2">Sort by <select id="fsort">${SORTS.map(([k,l]) => `<option value="${k}" ${f.sort===k?'selected':''}>${l}</option>`).join('')}</select>
+  <div class="row2">${['explode', 'outliers'].includes(st.tab) ? omodeHtml() + '<span style="width:12px"></span>' : ''}Sort by <select id="fsort">${SORTS.map(([k,l]) => `<option value="${k}" ${f.sort===k?'selected':''}>${l}</option>`).join('')}</select>
     <span style="flex:1"></span>
     <button class="chipbtn ${f.maxSubs === 100000 ? 'on' : ''}" data-preset="small">Channels under 100K</button>
     <button class="chipbtn ${f.showHidden ? 'on' : ''}" data-preset="hidden">Show hidden</button>

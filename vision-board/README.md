@@ -64,8 +64,10 @@ videos from channels he follows, trending title phrases, his own videos vs the o
 - **Data:** public YouTube Data API numbers, stored in **Neon Postgres** (`lib/yt/db.js`, tables `yt_*`),
   not Airtable. It tracks thousands of videos and their view history, beyond Airtable's record and rate limits.
 - **API:** one function, `api/yt.js`, routed by `?r=/path`. No `vercel.json` changes.
-- **Tabs, in process order:** Data (Today's ideas, Ideas board, About to explode, Proven outliers, Trending topics),
-  then Production, Thumbnails, Render, My videos, Channels I follow. There is no Saved ideas tab: starring a video
+- **Tabs, in process order:** Data (Today's ideas, Ideas board, Outliers, Trending topics),
+  then Production, Thumbnails, Render, My videos, Channels I follow. **Outliers** has an Early risers / Proven switch:
+  Early risers = 12 h to 14 days old, explode score ≥ 1.5, sorted by explode score; Proven = Outlier × ≥ 3, ≤ 30 days,
+  sorted by Outlier ×. Both keep the filters; switching mode resets them to that mode's defaults. There is no Saved ideas tab: starring a video
   (`yt_saved`) also puts it in `yt_productions` at **Waiting for script** (long format). Unstarring takes it off again
   while nothing has been started on it; removing the card unstars it.
 - **Get scripting** (Waiting for script cards): `POST /production/:id/ysm` queues a YSM run with the video's title,
