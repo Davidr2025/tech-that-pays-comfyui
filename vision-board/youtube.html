@@ -260,6 +260,9 @@ input[type=range]{width:100%;accent-color:var(--acc);height:20px;margin:0}
 .kcol h4{margin:2px 4px 10px;font-size:13px;display:flex;justify-content:space-between;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}
 .kcard{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-bottom:10px;box-shadow:var(--shadow)}
 .kcard .thumb{aspect-ratio:16/9}
+.kcard .thumb.ph{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:var(--faint);font-size:11px;text-transform:uppercase;letter-spacing:.04em}
+.kcard .src{font-size:10.5px;font-weight:700;padding:1px 7px;border-radius:99px;white-space:nowrap}
+.kcol .klist{max-height:calc(100vh - 240px);overflow-y:auto;margin:0 -4px;padding:0 4px}
 .kcard .kb{padding:9px 10px;display:flex;flex-direction:column;gap:6px;font-size:12.5px}
 .kcard .kt{font-weight:650;font-size:13.5px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .kcard .nt{color:var(--mut);font-style:italic}
@@ -407,7 +410,7 @@ const SORTS = [['explode_score','Explode score'],['multiplier','Outlier ×'],['a
   ['views','Views'],['views_per_sub','Views per sub'],['momentum','Momentum'],['recent_vph','Views/hour now'],['newest','Newest'],['engagement','Engagement']];
 
 const st = {
-  workspaces: [], wsId: +localStorage.wsId || null, tab: localStorage.tab === 'saved' ? 'production' : localStorage.tab || 'ideas',
+  workspaces: [], wsId: +localStorage.wsId || null, tab: ['saved', 'board'].includes(localStorage.tab) ? 'production' : localStorage.tab || 'ideas',
   videos: [], transcripts: new Set(), topics: [], channels: [], job: {}, quota: {},
   f: Object.assign({ q: '', format: 'long', minMult: 1, maxAge: 14, maxSubs: Infinity, minViews: 1000, sort: 'explode_score', showHidden: false }, {}),
   chQ: '', loading: false, ideas: null, ideaDay: null, feedRunning: false, my: null, prod: [], schedule: {}, queued: 0,
@@ -428,11 +431,10 @@ async function loadTab() {
     if (st.tab === 'channels') st.channels = (await api(`/workspaces/${w.id}/channels`)).channels;
     else if (st.tab === 'trends') st.topics = (await api(`/workspaces/${w.id}/topics?days=30`)).topics;
     else if (st.tab === 'myvideos') { st.my = await api(`/workspaces/${w.id}/myvideos`); if (st.my.refresh) setTimeout(() => refreshIds(st.my.refresh, 'Pulling your videos'), 50); }
-    else if (st.tab === 'board') st.board = await api(`/workspaces/${w.id}/board`);
     else if (st.tab === 'render') st.rend = await api(`/workspaces/${w.id}/render`);
     else if (st.tab === 'thumbs') { st.thumbs = await api(`/workspaces/${w.id}/thumbs`); setTimeout(thumbPoll); }
     else if (st.tab === 'ideas') st.ideas = await api(`/workspaces/${w.id}/ideas${st.ideaDay ? '?day=' + st.ideaDay : ''}`);
-    else if (st.tab === 'production') { const d = await api(`/production?workspace=${w.id}`); st.prod = d.items; st.prodPc = d.pc_online; }
+    else if (st.tab === 'production') st.board = await api(`/workspaces/${w.id}/board`);
     else { const r = await api(`/workspaces/${w.id}/videos?days=90`); st.videos = r.videos; st.transcripts = new Set(r.has_transcript); }
   } catch (e) { toast(e.message); }
   st.loading = false; render();
@@ -512,11 +514,10 @@ function render() {
     <div class="tabs">
       <span class="tgrp">Data</span>
       ${tabBtn('ideas', 'bulb', "Today's ideas", st.ideas && st.ideas.day === st.ideas.today ? st.ideas.items.filter(i => i.status === 'ready').length || undefined : undefined)}
-      ${tabBtn('board', 'board', 'Ideas board', st.board ? st.board.items.length : undefined)}
       ${outliersTab(c)}
       ${tabBtn('trends', 'hash', 'Trending topics')}
       <span class="tsep"></span>
-      ${tabBtn('production', 'clap', 'Production', st.queued || undefined)}
+      ${tabBtn('production', 'clap', 'Production', st.board ? st.board.items.filter(i => i.column === 'waiting').length : undefined)}
       ${tabBtn('thumbs', 'image', 'Thumbnails', st.thumbs ? st.thumbs.videos.length || undefined : undefined)}
       ${tabBtn('render', 'film', 'Render', st.rend ? st.rend.queue.length || undefined : undefined)}
       ${tabBtn('myvideos', 'user', 'My videos')}
@@ -561,7 +562,6 @@ function contentHtml() {
   if (st.tab === 'myvideos') return myVideosHtml();
   if (st.tab === 'production') return productionHtml();
   if (st.tab === 'ideas') return ideasHtml();
-  if (st.tab === 'board') return boardHtml();
   if (st.tab === 'render') return renderTabHtml();
   if (st.tab === 'thumbs') return thumbsTabHtml();
   if (!w.channel_count) return `<div class="empty"><h3>Follow some channels in this niche first</h3>
@@ -781,99 +781,91 @@ async function openCompare(mine, orig, scripts = false) {
     <div class="note" style="margin-top:16px">Click-through rate and watch time aren't public on YouTube, so these suggestions work from views, engagement, titles and captions.</div>`;
 }
 
-// ------------------------------------------------------------------ production
-const PSTAGES = [['queued', 'Waiting for script'], ['scripted', 'Script ready'], ['in_production', 'In production'], ['published', 'Published']];
+// ------------------------------------------------------------------ production = the content pipeline (lib/yt/pipeline.js listBoard)
+// One record per video from idea to live; the columns are its stages, so this always matches the Video pipeline board.
+const SRC_CLASS = { 'YSM / VidIQ': 'ysm', 'Outlier feed': 'out', 'My idea': 'mine' };
 function productionHtml() {
-  const items = st.prod;
-  return `<div class="howto">${ic('clap')}<div>Star a video (or hit <b>Produce</b>) and it lands here under <b>Waiting for script</b>.
-    Press <b>Get scripting</b> on a card and YSM writes the script on your server; the card then moves to <b>Script ready</b> and the script is on the Render tab.
-    Or, with this PC on, tell Claude <code>grab my scripts from the content machine</code> to rewrite them here under <b>Script ready</b>.</div></div>
-    <div class="kanban">${PSTAGES.map(([k, label]) => { const list = items.filter(p => p.status === k);
-      return `<div class="kcol"><h4>${label}<span>${list.length}</span></h4>${list.map(pCard).join('') || '<div class="note" style="padding:6px">Nothing here</div>'}</div>`; }).join('')}</div>`;
+  const d = st.board; if (!d) return '';
+  st.boardSrc = st.boardSrc || 'all';
+  const q = (st.boardQ || '').toLowerCase();
+  const counts = { all: d.items.length }; d.items.forEach(i => counts[i.source] = (counts[i.source] || 0) + 1);
+  const items = d.items.filter(i => (st.boardSrc === 'all' || i.source === st.boardSrc) && (!q || `${i.title} ${i.notes} ${i.keywords} ${i.angle}`.toLowerCase().includes(q)));
+  const chips = [['all', 'All'], ['YSM / VidIQ', 'YSM / VidIQ'], ['Outlier feed', 'Outlier feed'], ['My idea', 'My ideas']]
+    .map(([k, l]) => `<button class="chipbtn ${st.boardSrc === k ? 'on' : ''}" onclick="st.boardSrc='${k}';render()">${l} <b>${counts[k] || 0}</b></button>`).join('');
+  const legacy = d.legacy ? `<div class="howto" style="border-color:color-mix(in srgb,#e67700 45%,transparent)">${ic('clap')}<div><b>${d.legacy} card${d.legacy > 1 ? 's' : ''} from the old Production list</b> ${d.legacy > 1 ? 'are' : 'is'} not in the pipeline yet, so ${d.legacy > 1 ? 'they are' : 'it is'} not shown here.
+    <button class="btn small primary" style="margin-left:8px" onclick="legacyModal()">Check and copy them in</button></div></div>` : '';
+  return `<div class="ihead">${ic('clap')}<span>Every video for ${esc(d.channel)} from idea to live, the same records as the Video pipeline board.
+      Star a video, hit <b>Produce</b>, add an idea or run YSM: it lands in <b>Waiting for script</b>. <b>Get scripting</b> has YSM fill in that same card and move it to <b>Script ready</b>, then the Render tab takes it.</span>
+      <span style="flex:1"></span>${d.pc_online ? `<span class="pill good" title="The Content Machine helper on your server is running: YSM jobs start within a minute">Helper running</span>` : `<span class="pill bad" title="The helper on your server isn't checking in. Tell Claude: the Content Machine helper is offline.">Helper offline</span>`}
+      <button class="btn" onclick="ysmModal()">${ic('bulb')}Run YSM</button><button class="btn primary" onclick="newIdeaModal()">${ic('plus')}New idea</button></div>
+    ${legacy}${ysmPanel(d)}
+    <div class="ihead" style="padding-top:10px">${chips}<span style="flex:1"></span>
+      <div class="search" style="min-width:220px">${ic('search')}<input type="search" id="bq" placeholder="Search…" value="${esc(st.boardQ || '')}"></div></div>
+    <div class="kanban">${d.columns.map(c => { const list = items.filter(i => i.column === c.key);
+      return `<div class="kcol"><h4 title="Pipeline stages: ${esc(c.stages.join(', '))}">${c.label}<span>${list.length}</span></h4><div class="klist">${list.map(bCard).join('') || '<div class="note" style="padding:6px">Nothing here</div>'}</div></div>`; }).join('')}</div>`;
 }
-function pCard(p) {
-  const s = p.source || {};
+const recThumb = i => i.thumb || i.video?.thumb || (i.video_id ? `https://i.ytimg.com/vi/${i.video_id}/mqdefault.jpg` : null);
+function bCard(i) {
+  const s = i.video, th = recThumb(i), run = runFor(i.id), ref = s?.url || (i.video_id ? `https://www.youtube.com/watch?v=${i.video_id}` : /^https?:/.test(i.reference) ? i.reference : '');
   const acts = {
-    queued: `${pYsm(p)}<button class="btn small" onclick="openProduction(${p.id})">${ic('file')}Source script</button>`,
-    scripted: `${p.ysm && p.ysm.status === 'done' && !p.script_preview ? `<button class="btn small primary" onclick="setTab('render')">${ic('film')}Scripted: open Render</button>`
-      : `<button class="btn small primary" onclick="openProduction(${p.id})">${ic('file')}Open script</button>`}<button class="btn small" onclick="setPStatus(${p.id},'in_production')">Start production</button>`,
-    in_production: `<button class="btn small" onclick="openProduction(${p.id})">${ic('file')}Script</button><button class="btn small primary" onclick="publishModal(${p.id})">${ic('check')}Published</button>`,
-    published: p.my_video ? `<button class="btn small primary" onclick="openCompare('${p.my_video.id}','${s.id}')">${ic('cmp')}Compare</button><button class="btn small" onclick="openProduction(${p.id})">Script</button>` : '',
-  }[p.status];
-  return `<div class="kcard"><a class="thumb" href="${esc(s.url || '#')}" target="_blank"><img src="${esc(s.thumb || '')}" alt="" loading="lazy">${s.multiplier ? `<span class="badge ${tier(s.multiplier)}">${x1(s.multiplier)}</span>` : ''}</a>
-    <div class="kb"><div style="display:flex;gap:6px;align-items:center"><span class="fmt ${p.format === 'short' ? 'short' : ''}">${p.format === 'short' ? 'SHORT' : 'LONG'}</span><span class="note">${ago(p.updated_at)}</span></div>
-      <div class="kt">${esc(s.title || 'Unknown video')}</div><div class="note">${esc(s.channel || '')} · ${fmt(s.views)} views</div>
-      ${p.notes ? `<div class="nt">“${esc(p.notes)}”</div>` : ''}
-      ${p.my_video ? `<div class="note">Yours: <a href="${esc(p.my_video.url)}" target="_blank" style="color:var(--acc)">${esc(p.my_video.title)}</a> · ${fmt(p.my_video.views)} views</div>` : ''}
-      <div class="ka">${acts}<span style="flex:1"></span><button class="btn small ghost" title="Remove" onclick="deleteProduction(${p.id})">${ic('trash')}</button></div></div></div>`;
+    waiting: run ? '' : `<button class="btn small primary" onclick="scriptIt('${i.id}')" title="YSM researches it and writes titles, a thumbnail and the script into this same record">${ic('file')}Get scripting</button>
+      <button class="btn small" onclick="boardStage('${i.id}', 'Scripting')" title="Move it to Script ready without running YSM">Move to Script ready</button>`,
+    scripted: `<button class="btn small primary" onclick="setTab('render')">${ic('film')}Open Render</button>`,
+    producing: `<button class="btn small" onclick="setTab('render')">${ic('film')}Open Render</button>`,
+    live: i.published_url || i.final_url ? `<a class="btn small primary" href="${esc(i.published_url || i.final_url)}" target="_blank" rel="noopener">${ic('ext')}Watch</a>` : '',
+  }[i.column] || '';
+  const stagePill = !['Ideas', 'Scripting'].includes(i.stage) ? `<span class="pill ${i.stage === 'Render Failed' ? 'bad' : 'neutral'}">${esc(i.stage)}</span>` : '';
+  return `<div class="kcard">${th ? `<a class="thumb" href="${esc(ref || i.url)}" target="_blank" rel="noopener"><img src="${esc(th)}" alt="" loading="lazy">${s?.multiplier ? `<span class="badge ${tier(s.multiplier)}">${x1(s.multiplier)}</span>` : ''}</a>`
+      : `<div class="thumb ph">${ic('bulb')}<span>${esc(i.source || '')}</span></div>`}
+    <div class="kb"><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><span class="fmt ${i.format === 'Short' ? 'short' : ''}">${i.format === 'Short' ? 'SHORT' : i.format === 'Both' ? 'BOTH' : 'LONG'}</span>${stagePill}<span class="src ${SRC_CLASS[i.source] || 'ysm'}">${esc(i.source || '')}</span>${i.date ? `<span class="note">${esc(i.date)}</span>` : ''}</div>
+      <div class="kt">${esc(i.title)}</div>${s ? `<div class="note">${esc(s.channel || '')} · ${fmt(s.views)} views</div>` : ''}
+      ${i.angle ? `<div class="nt">${esc(i.angle.length > 160 ? i.angle.slice(0, 160) + '…' : i.angle)}</div>` : ''}
+      ${run ? `<div class="running"><div class="spin"></div>${esc(ysmLast(run))}</div>` : ''}
+      <div class="ka">${acts}<span style="flex:1"></span>${ref ? `<a class="btn small ghost" href="${esc(ref)}" target="_blank" rel="noopener" title="Reference video">${ic('ext')}</a>` : ''}<a class="btn small ghost" href="${esc(i.url)}" target="_blank" rel="noopener" title="Open the record">${ic('link')}</a>${i.column === 'waiting' && !run ? `<button class="btn small ghost" title="Move to Delete (the pipeline's review column)" onclick="if(confirm('Move this to the Delete column of the Video pipeline?')) boardStage('${i.id}', 'Delete')">${ic('trash')}</button>` : ''}</div></div></div>`;
 }
-// Waiting for script: "Get scripting" queues YSM for the card; once queued the card shows how that run is going.
-function pYsm(p) {
-  const r = p.ysm;
-  if (r && ['queued', 'working'].includes(r.status)) return `<span class="note" style="align-self:center">${r.status === 'working' ? 'YSM is scripting…' : 'Waiting for your server…'}</span>`;
-  if (r && r.status === 'done') return `<button class="btn small primary" onclick="setTab('render')">${ic('film')}Scripted: open Render</button>`;
-  const again = r && r.status === 'failed';
-  return `<button class="btn small primary" onclick="getScripting(${p.id})" ${again && r.error ? `title="Last try: ${esc(r.error)}"` : ''}>${ic('file')}${again ? 'Try scripting again' : 'Get scripting'}</button>`;
-}
-function getScripting(id) {
-  const p = st.prod.find(x => x.id === id), s = (p && p.source) || {}, m = document.getElementById('modal');
-  m.innerHTML = `<h3>Get scripting</h3><div class="note" style="margin:-8px 0 4px">${esc(s.title || 'This video')}</div>${ysmCost}
-    <div class="note" style="margin-bottom:12px">YSM works from this video's title${p && p.notes ? ' and your notes' : ''} and saves a new record at Stage Scripting.</div>
-    ${ysmSteps('Get scripting', st.prodPc)}
-    <div class="ft"><span class="sp"></span><button class="btn" onclick="closeAll()">Cancel</button><button class="btn primary" id="gsGo">${ic('file')}Get scripting</button></div>`;
+function legacyModal() {
+  const m = document.getElementById('modal');
+  m.innerHTML = `<h3>Copy the old Production cards in</h3><div class="job"><div class="spin"></div>Checking them against the pipeline…</div>`;
   m.classList.add('on'); document.getElementById('scrim').classList.add('on');
-  document.getElementById('gsGo').onclick = async () => {
-    try { const r = await api(`/production/${id}/ysm`, { method: 'POST' });
-      closeAll(); toast(r.existing ? 'YSM is already on this one' : st.prodPc ? 'Queued. It starts within a minute.' : 'Queued, but the helper on your server is offline. Tell Claude.', 7000); loadTab();
-    } catch (e) { toast(e.message); }
-  };
+  api(`/workspaces/${st.wsId}/legacy`, { method: 'POST', body: { dry: true } }).then(r => {
+    const st_ = Object.entries(r.by_status || {}).map(([k, n]) => `${n} ${({ queued: 'waiting for script', scripted: 'script ready', in_production: 'in production', published: 'published' })[k] || k}`).join(', ');
+    m.innerHTML = `<h3>Copy the old Production cards in</h3>
+      <div class="fld"><div><b>${r.total}</b> old card${r.total === 1 ? '' : 's'} (${esc(st_)}).</div>
+        <ul style="margin:8px 0 0;padding-left:20px;line-height:1.6"><li><b>${r.copied}</b> become new pipeline records (waiting → Ideas, script ready → Scripting, in production → Production, published → Live)</li>
+        <li><b>${r.already}</b> already have a pipeline record for the same video: they are linked to it, no duplicate</li>
+        ${r.no_video ? `<li><b>${r.no_video}</b> point at a video that is no longer in the database: left as they are</li>` : ''}</ul>
+        <div class="hint" style="margin-top:8px">Nothing is deleted. The old cards stay in the database, read-only. A script the content machine wrote is kept on the record as "Content Machine Script".</div></div>
+      <div class="ft"><span class="sp"></span><button class="btn" onclick="closeAll()">Cancel</button>${r.copied + r.already ? `<button class="btn primary" id="lgGo">Copy ${r.copied + r.already}</button>` : ''}</div>`;
+    const go = document.getElementById('lgGo'); if (!go) return;
+    go.onclick = async () => {
+      go.disabled = true; const tot = { copied: 0, already: 0 };
+      try {
+        for (let n = 0; n < 40; n++) {
+          const b = await api(`/workspaces/${st.wsId}/legacy`, { method: 'POST', body: { limit: 15 } });
+          tot.copied += b.copied; tot.already += b.already; go.textContent = `Copied ${tot.copied + tot.already}…`;
+          if (!b.done) break;
+        }
+        closeAll(); toast(`Done: ${tot.copied} new record${tot.copied === 1 ? '' : 's'}, ${tot.already} linked to existing ones`, 7000); refreshBoard();
+      } catch (e) { toast(e.message); go.disabled = false; }
+    };
+  }).catch(e => { m.innerHTML = `<h3>Copy the old Production cards in</h3><div class="warn">${esc(e.message)}</div><div class="ft"><span class="sp"></span><button class="btn" onclick="closeAll()">Close</button></div>`; });
 }
 function produceModal(vid) {
   const v = st.videos.find(x => x.id === vid), m = document.getElementById('modal');
   m.innerHTML = `<h3>Send to production</h3><div class="note" style="margin:-8px 0 12px">${esc(v ? v.title : vid)}</div>
     <div class="fld"><label>Make it as a</label><div class="seg" id="pFmt"><button class="on" data-f="long">Long video</button><button data-f="short">Short</button></div></div>
     <div class="fld"><label>Notes for the rewrite <span style="font-weight:400;color:var(--faint)">(optional)</span></label>
-      <textarea id="pNotes" rows="3" placeholder="e.g. Make it about Canadian renewals, use my 2026 client story, add a CTA to the free calculator"></textarea></div>
-    <div class="ft"><span class="sp"></span><button class="btn" onclick="closeAll()">Cancel</button><button class="btn primary" id="pGo">${ic('clap')}Add to queue</button></div>`;
+      <textarea id="pNotes" rows="3" placeholder="e.g. Make it about Canadian renewals, use my 2026 client story, add a CTA to the free calculator"></textarea>
+      <div class="hint">It goes in Waiting for script with these notes. Get scripting there has YSM write it.</div></div>
+    <div class="ft"><span class="sp"></span><button class="btn" onclick="closeAll()">Cancel</button><button class="btn primary" id="pGo">${ic('clap')}Add to Production</button></div>`;
   m.classList.add('on'); document.getElementById('scrim').classList.add('on');
   let f = 'long';
   m.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { f = b.dataset.f; m.querySelectorAll('[data-f]').forEach(x => x.classList.toggle('on', x === b)); });
   document.getElementById('pGo').onclick = async () => {
-    try { const r = await api(`/workspaces/${st.wsId}/production`, { method: 'POST', body: { video_id: vid, format: f, notes: document.getElementById('pNotes').value } });
-      closeAll(); toast(r.existing ? 'Already in the production queue' : 'Queued. Tell Claude: “grab my scripts from the content machine”', 5000); loadState();
+    try { const r = await api(`/workspaces/${st.wsId}/pipeline`, { method: 'POST', body: { video_id: vid, format: f, notes: document.getElementById('pNotes').value } });
+      closeAll(); toast(r.existing ? `Already in Production (${r.item.stage})` : 'In Production under Waiting for script', 5000); st.board = null;
     } catch (e) { toast(e.message); }
   };
-}
-async function setPStatus(id, status) { try { await api(`/production/${id}`, { method: 'PATCH', body: { status } }); loadState(); loadTab(); } catch (e) { toast(e.message); } }
-async function deleteProduction(id) { if (!confirm('Remove this from production?')) return; await api(`/production/${id}`, { method: 'DELETE' }); loadState(); loadTab(); }
-function publishModal(id) {
-  const m = document.getElementById('modal');
-  m.innerHTML = `<h3>Mark as published</h3><div class="fld"><label>Link to your published video</label><input type="text" id="pubUrl" placeholder="https://www.youtube.com/watch?v=…">
-    <div class="hint">It gets linked to the original, so you can compare how yours did under My videos.</div></div>
-    <div class="ft"><span class="sp"></span><button class="btn" onclick="closeAll()">Cancel</button><button class="btn primary" id="pubGo">Save</button></div>`;
-  m.classList.add('on'); document.getElementById('scrim').classList.add('on'); document.getElementById('pubUrl').focus();
-  document.getElementById('pubGo').onclick = async () => {
-    try { await api(`/production/${id}`, { method: 'PATCH', body: { my_video: document.getElementById('pubUrl').value } }); closeAll(); loadState(); loadTab(); toast('Published and linked for comparison'); }
-    catch (e) { toast(e.message); }
-  };
-}
-async function openProduction(id) {
-  const d = document.getElementById('drawer');
-  d.innerHTML = `<div class="dr-h"><b>Production</b><span class="sp"></span><button class="btn ghost" onclick="closeAll()">${ic('x')}</button></div><div class="dr-b"><div class="job"><div class="spin"></div>Loading…</div></div>`;
-  d.classList.add('on'); document.getElementById('scrim').classList.add('on');
-  let p; try { p = await api(`/production/${id}`); } catch (e) { d.querySelector('.dr-b').textContent = e.message; return; }
-  const s = p.source || {};
-  window._pdl = { mine: p.script ? `${s.title} (rewrite, ${p.format})\n\n${p.script}` : '', src: `${s.title}\n${s.channel}\n${s.url}\n\n${p.source_transcript || ''}` };
-  d.querySelector('.dr-b').innerHTML = `<div style="display:flex;gap:12px;align-items:center"><img src="${esc(s.thumb || '')}" style="width:140px;border-radius:8px" alt="">
-      <div><div style="font-weight:650">${esc(s.title || '')}</div><div class="note">${esc(s.channel || '')} · <span class="fmt ${p.format === 'short' ? 'short' : ''}">${p.format.toUpperCase()}</span></div>
-      ${p.notes ? `<div class="note" style="margin-top:4px">Notes: ${esc(p.notes)}</div>` : ''}</div></div>
-    <div style="display:flex;align-items:center;gap:8px;margin:18px 0 8px"><h3 style="margin:0;font-size:15px;flex:1">Your script</h3>
-      ${p.script ? `<button class="btn small" onclick="navigator.clipboard.writeText(_pdl.mine).then(()=>toast('Copied'))">${ic('copy')}Copy</button>
-      <button class="btn small primary" onclick="downloadText('${esc((s.title || 'script').replace(/[\\/:*?"<>|']+/g, '').slice(0, 60))} - my script.txt', _pdl.mine)">${ic('dl')}Download</button>` : ''}</div>
-    ${p.script ? `<div class="script">${esc(p.script)}</div>` : `<div class="note">Not written yet. Tell Claude <b>grab my scripts from the content machine</b> while this PC is on.</div>`}
-    <details style="margin-top:18px"><summary style="cursor:pointer;font-weight:600">Original video's script</summary>
-      <div style="margin:8px 0"><button class="btn small" onclick="downloadText('source.txt', _pdl.src)">${ic('dl')}Download</button></div>
-      <div class="script">${esc(p.source_transcript || p.transcript_error || '–')}</div></details>`;
 }
 function downloadText(name, text) {
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' })); a.download = name; a.click();
@@ -944,7 +936,7 @@ function ideaCard(it) {
       <span class="badge ${tier(v.multiplier || 0)}" title="Views vs channel median">${x1(v.multiplier)}</span>${v.is_short ? '<span class="shorttag">SHORT</span>' : ''}<span class="dur">${dur(v.duration)}</span></a>
     <div class="stats" style="margin-top:8px"><span class="st"><b>${fmt(v.views)}</b> views</span><span class="st"><b>${v.age_days != null ? age(v.age_days) : '–'}</b> old</span>
       <span class="st"><b>${fmt(v.subs)}</b> subs</span><span class="st" title="Typical video on this channel"><b>${fmt(v.median_views)}</b> typical</span></div>`;
-  const status = it.status === 'picked' ? `<span class="pill good">${it.airtable_id ? 'On Ideas board' : 'In production'}</span>`
+  const status = it.status === 'picked' ? `<span class="pill good">In Production</span>`
     : it.status === 'skipped' ? `<span class="pill neutral">Skipped</span>` : '';
   let body;
   if (!b) {
@@ -969,8 +961,7 @@ function ideaCard(it) {
         <div class="note" style="margin-top:6px">Fit: ${esc(b.fit.reason)}${it.basis === 'title_and_stats' ? ' · Broken down from the title and numbers only (no transcript).' : ''}</div>
       </details>
       <div class="acts" style="margin-top:10px">
-        ${it.status === 'picked' ? (it.airtable_id ? `<button class="btn" onclick="setTab('board')">${ic('board')}Open Ideas board</button>`
-            : `<button class="btn" onclick="setTab('production')">${ic('clap')}Open production</button>`)
+        ${it.status === 'picked' ? `<button class="btn" onclick="setTab('production')">${ic('clap')}Open Production</button>`
           : `<button class="btn primary" onclick="ideaProduceModal(${it.id})">${ic('plus')}Add to ideas</button>`}
         <a class="btn" href="${esc(url)}" target="_blank" rel="noopener">${ic('ext')}Watch original</a>
         <span class="sp"></span>
@@ -1016,53 +1007,19 @@ function ideaProduceModal(id) {
   document.getElementById('pGo').onclick = async () => {
     try { const r = await api(`/ideas/${id}/produce`, { method: 'POST', body: { format: f, stage: dest(),
         title: b.reframe.titles[+document.getElementById('pTitle').value], notes: document.getElementById('pNotes').value } });
-      closeAll(); toast(r.existing ? 'Already on your Ideas board' : dest() === 'Scripting' ? 'Added, ready for scripting' : 'Added to your Ideas board', 5000); st.board = null; loadTab();
+      closeAll(); toast(r.existing ? 'Already in Production' : dest() === 'Scripting' ? 'Added to Production under Script ready' : 'Added to Production under Waiting for script', 5000); st.board = null; loadTab();
     } catch (e) { toast(e.message); }
   };
 }
 
-// ------------------------------------------------------------------ Ideas board (video records at Stage = Ideas)
-// One list of every idea, whatever its source: YSM / VidIQ research, the outlier feed, or David's own. lib/yt/pipeline.js
-const SRC_CLASS = { 'YSM / VidIQ': 'ysm', 'Outlier feed': 'out', 'My idea': 'mine' };
-const destField = () => `<div class="fld"><label>Put it</label><div class="seg"><button data-d="Ideas">On the Ideas board</button><button data-d="Scripting">Straight to scripting</button></div>
-  <div class="hint">Scripting moves it into your script → render flow.</div></div>`;
+// Where an idea goes when it is added (Ideas = Waiting for script, Scripting = Script ready).
+const destField = () => `<div class="fld"><label>Put it</label><div class="seg"><button data-d="Ideas">Waiting for script</button><button data-d="Scripting">Script ready</button></div>
+  <div class="hint">Script ready puts it straight into your script → render flow.</div></div>`;
 function bindSeg(m, attr, initial) {
   let v = initial;
   const set = x => { v = x; m.querySelectorAll(`[${attr}]`).forEach(b => b.classList.toggle('on', b.getAttribute(attr) === x)); };
   m.querySelectorAll(`[${attr}]`).forEach(b => b.onclick = () => set(b.getAttribute(attr)));
   set(initial); return () => v;
-}
-
-function boardHtml() {
-  const d = st.board; if (!d) return '';
-  st.boardSrc = st.boardSrc || 'all';
-  const q = (st.boardQ || '').toLowerCase();
-  const counts = { all: d.items.length }; d.items.forEach(i => counts[i.source] = (counts[i.source] || 0) + 1);
-  const items = d.items.filter(i => (st.boardSrc === 'all' || i.source === st.boardSrc) && (!q || `${i.title} ${i.notes} ${i.keywords}`.toLowerCase().includes(q)));
-  const chips = [['all', 'All'], ['YSM / VidIQ', 'YSM / VidIQ'], ['Outlier feed', 'Outlier feed'], ['My idea', 'My ideas']]
-    .map(([k, l]) => `<button class="chipbtn ${st.boardSrc === k ? 'on' : ''}" onclick="st.boardSrc='${k}';render()">${l} <b>${counts[k] || 0}</b></button>`).join('');
-  return `<div class="ihead">${ic('board')}<span>Every idea for ${esc(d.channel)}, whatever its source. <b>Script it</b> moves it to Scripting.</span>
-      <span style="flex:1"></span>${d.pc_online ? `<span class="pill good" title="The Content Machine helper on your server is running: YSM jobs start within a minute">Helper running</span>` : `<span class="pill bad" title="The helper on your server isn't checking in. Tell Claude: the Content Machine helper is offline.">Helper offline</span>`}
-      <button class="btn" onclick="ysmModal()">${ic('bulb')}Run YSM</button><button class="btn primary" onclick="newIdeaModal()">${ic('plus')}New idea</button></div>
-    ${ysmPanel(d)}
-    <div class="ihead" style="padding-top:10px">${chips}<span style="flex:1"></span>
-      <div class="search" style="min-width:220px">${ic('search')}<input type="search" id="bq" placeholder="Search ideas…" value="${esc(st.boardQ || '')}"></div></div>
-    <div class="ideas">${items.length ? items.map(boardCard).join('') : `<div class="empty"><b>Nothing here yet</b><div>Add your own with “New idea”, or “Add to ideas” on a card in Today's ideas.</div></div>`}</div>`;
-}
-
-function boardCard(i) {
-  const scores = [i.idea_score != null ? `Idea score ${i.idea_score}` : '', i.vidiq_title_score != null ? `VidIQ title ${i.vidiq_title_score}` : ''].filter(Boolean);
-  const long = (i.notes || '').length > 220;
-  return `<article class="bcard"><h4><span style="flex:1;min-width:200px">${esc(i.title)}</span><span class="src ${SRC_CLASS[i.source] || 'ysm'}">${esc(i.source)}</span></h4>
-    <div class="meta"><span class="pill neutral">${esc(i.format)}</span>${i.date ? `<span class="pill neutral">${esc(i.date)}</span>` : ''}${scores.map(x => `<span class="pill neutral">${esc(x)}</span>`).join('')}</div>
-    ${i.angle ? `<div class="txt" style="color:var(--fg);margin-bottom:6px">${esc(i.angle)}</div>` : ''}
-    ${i.notes ? (long ? `<details><summary class="txt" style="max-height:none;cursor:pointer">${esc(i.notes.slice(0, 220))}… <b>more</b></summary><div class="txt">${esc(i.notes)}</div></details>` : `<div class="txt">${esc(i.notes)}</div>`) : ''}
-    ${i.alt_titles.length ? `<div class="txt" style="margin-top:6px">Other titles: ${i.alt_titles.map(esc).join(' · ')}</div>` : ''}
-    ${runFor(i.id) ? `<div class="running"><div class="spin"></div>${esc(ysmLast(runFor(i.id)))}</div>` : ''}
-    <div class="acts">${runFor(i.id) ? '' : `<button class="btn primary" onclick="scriptIt('${i.id}')" title="YSM researches this idea, writes titles, thumbnail and script into this record">${ic('file')}Script it</button>
-      <button class="btn" onclick="boardStage('${i.id}', 'Scripting')" title="Move it to Scripting without running YSM">Move to Scripting</button>`}
-      ${i.reference ? `<a class="btn" href="${esc(/^https?:/.test(i.reference) ? i.reference : 'https://www.youtube.com/watch?v=' + i.reference)}" target="_blank" rel="noopener">${ic('ext')}Reference</a>` : ''}
-      <span class="sp" style="flex:1"></span><a class="btn" href="${esc(i.url)}" target="_blank" rel="noopener">${ic('link')}Open record</a></div></article>`;
 }
 
 // ---- YSM runs (lib/yt/ysm.js): queued here, run by the always-on helper on the VPS, stages shown live
@@ -1112,10 +1069,10 @@ function ysmModal() {
 function scriptIt(rec) {
   const i = st.board.items.find(x => x.id === rec), m = document.getElementById('modal');
   const topic = (i.title + (i.angle ? ' - ' + i.angle : '') + (i.notes ? '. Notes: ' + i.notes : '')).slice(0, 1400);
-  m.innerHTML = `<h3>Script it with YSM</h3><div class="note" style="margin:-8px 0 4px">${esc(i.title)}</div>${ysmCost}
-    <div class="note" style="margin-bottom:12px">YSM fills in this same record (no duplicate) and moves it to Scripting.</div>
-    ${ysmSteps('Script it')}
-    <div class="ft"><span class="sp"></span><button class="btn" onclick="closeAll()">Cancel</button><button class="btn primary" id="sGo">${ic('file')}Script it</button></div>`;
+  m.innerHTML = `<h3>Get scripting</h3><div class="note" style="margin:-8px 0 4px">${esc(i.title)}</div>${ysmCost}
+    <div class="note" style="margin-bottom:12px">YSM fills in this same card (no duplicate) and moves it to Script ready.</div>
+    ${ysmSteps('Get scripting')}
+    <div class="ft"><span class="sp"></span><button class="btn" onclick="closeAll()">Cancel</button><button class="btn primary" id="sGo">${ic('file')}Get scripting</button></div>`;
   m.classList.add('on'); document.getElementById('scrim').classList.add('on');
   document.getElementById('sGo').onclick = async () => {
     try { const r = await api(`/workspaces/${st.wsId}/ysm`, { method: 'POST', body: { topic, source_rec: rec } });
@@ -1126,11 +1083,11 @@ function scriptIt(rec) {
 async function ysmCancel(id) { try { await api(`/ysm/${id}/cancel`, { method: 'POST' }); await refreshBoard(); } catch (e) { toast(e.message); } }
 async function refreshBoard() {
   st.board = await api(`/workspaces/${st.wsId}/board`);
-  if (st.tab === 'board') { const c = document.getElementById('content'); if (c) { c.innerHTML = contentHtml(); bindFilters(); } }
+  if (st.tab === 'production') render();
 }
 // While YSM runs, refresh the board every 10 s so stages appear as they land.
 setInterval(() => {
-  if (st.tab !== 'board' || document.hidden || !(st.board?.ysm || []).some(ysmOpen)) return;
+  if (st.tab !== 'production' || document.hidden || !(st.board?.ysm || []).some(ysmOpen)) return;
   if (document.getElementById('modal').classList.contains('on')) return;
   refreshBoard().catch(() => {});
 }, 10000);
@@ -1138,8 +1095,8 @@ setInterval(() => {
 async function boardStage(rec, stage) {
   try {
     await api(`/workspaces/${st.wsId}/board/${rec}/stage`, { method: 'POST', body: { stage } });
-    st.board.items = st.board.items.filter(i => i.id !== rec); render();
-    toast('Moved to Scripting. It is in your script → render flow now.', 4000);
+    toast(stage === 'Delete' ? 'Moved to the Delete column of the Video pipeline' : 'Moved to Script ready. It is in your script → render flow now.', 4000);
+    await refreshBoard();
   } catch (e) { toast(e.message); }
 }
 
@@ -1225,7 +1182,7 @@ function renderTabHtml() {
     ${active.length ? `<div class="sec"><h3>Rendering and recent</h3></div><div class="ideas" style="padding-bottom:0">${active.map(renderCard).join('')}</div>` : ''}
     <div class="sec"><h3>Ready to render <span class="ct">${ready.length}</span></h3></div>
     <div class="ideas" style="padding-bottom:0">${ready.length ? ready.map(renderCard).join('')
-      : `<div class="empty"><b>No scripted videos waiting</b><div>Use <b>Script it</b> on the Ideas board. Videos at Scripting, Start Production or Render Failed show here.</div></div>`}</div>
+      : `<div class="empty"><b>No scripted videos waiting</b><div>Use <b>Get scripting</b> on the Production board. Videos at Scripting, Start Production or Render Failed show here.</div></div>`}</div>
     ${outfitsSection(d)}`;
 }
 
@@ -1403,8 +1360,7 @@ function newIdeaModal() {
     try {
       const r = await api(`/workspaces/${st.wsId}/board`, { method: 'POST', body: { title, format: fmt(), stage: dest(),
         notes: document.getElementById('nNotes').value, reference: document.getElementById('nRef').value } });
-      closeAll(); toast(dest() === 'Scripting' ? 'Added, ready for scripting' : 'Added to your Ideas board', 4000);
-      if (dest() === 'Ideas' && st.board) { st.board.items.unshift(r.item); render(); }
+      closeAll(); toast(dest() === 'Scripting' ? 'Added under Script ready' : 'Added under Waiting for script', 4000); refreshBoard();
     } catch (e) { toast(e.message); }
   };
 }
@@ -1459,7 +1415,7 @@ async function toggleSave(id) {
   const v = st.videos.find(x => x.id === id); if (!v) return;
   try { await api(`/workspaces/${st.wsId}/${v.saved ? 'unsave' : 'saved'}`, { method: 'POST', body: { video_id: id } });
     v.saved = !v.saved; ws().saved_count += v.saved ? 1 : -1; renderSide(); render(); loadState();
-    toast(v.saved ? 'Saved: it is in Production under Waiting for script' : 'Unsaved: taken off Waiting for script if nothing was started on it', 4000); if (document.getElementById('drawer').classList.contains('on')) openVideo(id);
+    toast(v.saved ? 'Saved: it is in Production under Waiting for script' : 'Unstarred. Its card stays in Production: use the bin there to move it to Delete.', 5000); st.board = null; if (document.getElementById('drawer').classList.contains('on')) openVideo(id);
   } catch (e) { toast(e.message); }
 }
 async function toggleHide(id) {

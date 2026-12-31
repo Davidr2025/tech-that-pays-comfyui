@@ -228,7 +228,7 @@ async function startRender(v) {
     if (board.store !== 'supabase') return stop('Renders are still set to read from Airtable, so this board can\'t start one. Switch renders to Supabase first.');
     const r = board.videos.find(x => x.id === id);
     if (r?.job && ['preparing', 'queued', 'rendering'].includes(r.job.status)) return stop('This video is already waiting to render or rendering.');
-    if (!v.has_script) return stop('This video has no script yet. Use Script it on the Ideas board in YouTube Research first.');
+    if (!v.has_script) return stop('This video has no script yet. Use Get scripting on the Production board in YouTube Research first.');
     if (!r) return stop(v.stage === 'Done' ? 'This video is already done. To render it again, move it to Scripting first.' : 'Move this video to Scripting first, then start the render.');
     if (r.script_error) return stop(`The script can't be used: ${r.script_error}.`);
     if (!board.outfits.length) return stop('There are no outfits for this channel yet. Add one in YouTube Research, Render tab.');

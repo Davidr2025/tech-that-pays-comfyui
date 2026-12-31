@@ -50,9 +50,9 @@ A Kanban of every video record for both channels, one column per stage. Click a 
 
 - **Data:** Supabase tables `tech_that_pays_videos` and `limitless_mortgages_videos`, through `api/videos.js` (signed-in cookie only).
 - **Renders:** dropping a card on **Start Production** asks for the outfit, shows the cost, and puts the video in the Render tab's queue. Both places use that one queue, and the database allows one open render per video. Shorts aren't covered.
-- **Where records live:** `lib/yt/store.js` serves the Ideas board, the Render tab and YSM from Supabase or Airtable, following the Supabase table `data_switch` (skill `render`), the same row the render on the VPS reads.
+- **Where records live:** `lib/yt/store.js` serves the Production board, the Render tab and YSM from Supabase or Airtable, following the Supabase table `data_switch` (skill `render`), the same row the render on the VPS reads.
 - **Outfit photos:** Supabase table `outfits`, files in the private storage bucket `avatars`.
-- **Env vars:** `SUPABASE_URL` and `SUPABASE_SECRET_KEY`. Without them, this page, the Ideas board, the Render tab and the Tech That Pays page show an error; nothing falls back to Airtable.
+- **Env vars:** `SUPABASE_URL` and `SUPABASE_SECRET_KEY`. Without them, this page, the Production board, the Render tab and the Tech That Pays page show an error; nothing falls back to Airtable.
 - **Tech That Pays page (`/tech-that-pays.html`):** stages and render cost from Supabase and the render queue; published videos and views from the YouTube data that YouTube Research scans daily.
 
 ## YouTube Research (`/youtube.html`)
@@ -64,20 +64,29 @@ videos from channels he follows, trending title phrases, his own videos vs the o
 - **Data:** public YouTube Data API numbers, stored in **Neon Postgres** (`lib/yt/db.js`, tables `yt_*`),
   not Airtable. It tracks thousands of videos and their view history, beyond Airtable's record and rate limits.
 - **API:** one function, `api/yt.js`, routed by `?r=/path`. No `vercel.json` changes.
-- **Tabs, in process order:** Data (Today's ideas, Ideas board, Outliers, Trending topics),
+- **Tabs, in process order:** Data (Today's ideas, Outliers, Trending topics),
   then Production, Thumbnails, Render, My videos, Channels I follow. **Outliers** has an Early risers / Proven switch:
   Early risers = 12 h to 14 days old, explode score ≥ 1.5, sorted by explode score; Proven = Outlier × ≥ 3, ≤ 30 days,
-  sorted by Outlier ×. Both keep the filters; switching mode resets them to that mode's defaults. There is no Saved ideas tab: starring a video
-  (`yt_saved`) also puts it in `yt_productions` at **Waiting for script** (long format). Unstarring takes it off again
-  while nothing has been started on it; removing the card unstars it.
-- **Get scripting** (Waiting for script cards): `POST /production/:id/ysm` queues a YSM run with the video's title,
-  link and notes, and keeps its id in `yt_productions.ysm_run_id`. YSM saves a new record at Stage Scripting, so the
-  script shows up on the Render tab. When that run is done, the card moves to **Script ready** (checked each time
-  the production list loads) with an "open Render" button.
+  sorted by Outlier ×. Both keep the filters; switching mode resets them to that mode's defaults.
+- **Production = the content pipeline (since 2026-12-31).** One source of truth: the Supabase video record. The board
+  (`GET /workspaces/:id/board`, `listBoard` in `lib/yt/pipeline.js`) is a view of its stages, so it always matches the
+  Video pipeline board: **Waiting for script** = Ideas/Idea/Title/Thumbnail, **Script ready** = Scripting,
+  **In production** = Start Production/Production/Creation In Progress/Render Failed/Editing, **Done / Live** = Done/Live/Tracking
+  (Research, Idea Bank and Delete are not shown). There is no Ideas board or Saved ideas tab any more.
+  - Ways in, all at Stage Ideas: starring a video (`yt_saved.pipeline_id`), **Produce** (`POST /workspaces/:id/pipeline`),
+    "Add to ideas" on Today's ideas, **New idea**, **Run YSM**. A video already referenced by a record (Outlier Reference)
+    gets no second record.
+  - **Get scripting** = YSM with `source_rec`: it fills in that same record and moves it to Scripting, then the Render tab takes it.
+    The bin moves a waiting card to the pipeline's Delete column; nothing is deleted from here. Unstarring leaves the record.
+  - The old Neon list (`yt_productions`) is read-only. "Check and copy them in" on the board copies each old card once
+    (`POST /workspaces/:id/legacy`, `{dry:true}` first: queued → Ideas, scripted → Scripting, in_production → Production,
+    published → Live; a Get scripting card links to the record YSM made) and sets `yt_productions.pipeline_id`.
+    Copied cards drop out of `GET /production`, so the content machine no longer sees them.
 - **Refresh:** only when David presses Refresh (no cron). The browser sends channels in batches of 8 so each call stays short.
   Recent uploads (30 days) refresh every time and each channel's older baseline at most weekly. About 1.4 API units per channel.
 - **Content machine:** `content_machine.py` on David's PC (outside this repo) calls `api/yt.js` with
-  `Authorization: Bearer $CONTENT_MACHINE_TOKEN`, which only reaches the production-queue / transcript routes.
+  `Authorization: Bearer $CONTENT_MACHINE_TOKEN`, which only reaches the production-queue / transcript routes. Since the pipeline switch nothing new lands in that
+  queue: the content machine needs updating to read Ideas records from the pipeline and write its script into the record.
   When YouTube blocks caption downloads from Vercel, requests queue in `yt_transcript_requests` and the PC fills them.
 - **Env vars:** `DATABASE_URL` (added by the Neon integration), `YOUTUBE_API_KEY`, `CONTENT_MACHINE_TOKEN`.
 - **My videos analytics** (`lib/yt/analytics.js`): impressions, CTR, average view duration and watch time for the last

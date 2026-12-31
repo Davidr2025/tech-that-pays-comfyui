@@ -54,6 +54,10 @@ const SCHEMA = [
   `ALTER TABLE yt_ideas ADD COLUMN IF NOT EXISTS airtable_id TEXT`,
   // Production card's "Get scripting": the YSM run it started (lib/yt/ysm.js).
   `ALTER TABLE yt_productions ADD COLUMN IF NOT EXISTS ysm_run_id INT`,
+  // 2026-12-31: Production is a view of the content pipeline. The pipeline record an old card was copied to
+  // (the card is then read-only here), and the record a starred video got.
+  `ALTER TABLE yt_productions ADD COLUMN IF NOT EXISTS pipeline_id TEXT`,
+  `ALTER TABLE yt_saved ADD COLUMN IF NOT EXISTS pipeline_id TEXT`,
   `CREATE TABLE IF NOT EXISTS yt_feed_runs(id SERIAL PRIMARY KEY, day DATE, started_at TIMESTAMPTZ DEFAULT now(), finished_at TIMESTAMPTZ, info JSONB)`,
   // "Get today's ideas" leaves a request here; the helper on David's PC claims it and breaks the ideas down.
   `CREATE TABLE IF NOT EXISTS yt_feed_requests(id SERIAL PRIMARY KEY, workspace_id INT NOT NULL, status TEXT NOT NULL DEFAULT 'queued',

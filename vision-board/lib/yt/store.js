@@ -74,6 +74,11 @@ function supabaseStore(tableId) {
       const rows = await sbAll(table, { select: "*", format: "eq.Long Form", stage: `in.(${stages.map(s => `"${s}"`).join(",")})`, order: "date_added.desc.nullslast,id" });
       return rows.map(toRecord);
     },
+    /** First record whose Outlier Reference mentions `text` (a YouTube video id), or null. */
+    async findRef(text) {
+      const [row] = await sb("GET", path, { query: { select: "*", outlier_reference: `ilike.*${text}*`, limit: 1 } });
+      return row ? toRecord(row) : null;
+    },
     async recent(n) {
       return sb("GET", path, { query: { select: "video_title,keywords,topic_notes,stage,date_added", order: "date_added.desc.nullslast,id", limit: n } });
     },
@@ -156,6 +161,10 @@ function airtableStore(tableId) {
       return recs;
     },
     get: id => at(`${tableId}/${id}`),
+    async findRef(text) {
+      const page = await at(`${tableId}?pageSize=1&filterByFormula=${encodeURIComponent(`FIND('${text.replace(/'/g, "")}',{Outlier Reference})`)}`);
+      return page.records[0] || null;
+    },
     patch: (id, fields) => at(`${tableId}/${id}`, send("PATCH", { fields })),
     create: fields => at(tableId, send("POST", { fields })),
     setOutfit: (id, outfit, fields) => at(`${tableId}/${id}`, send("PATCH", { fields: {

@@ -6,7 +6,8 @@ import { q, one, bulkInsert } from "../lib/yt/db.js";
 import {
   QuotaError, quotaToday, resolveChannel, fetchChannels, refreshChannels, searchYouTube, ensureVideo, getTranscript, paragraphs,
 } from "../lib/yt/youtube.js";
-import { listIdeas, createIdea, setStage } from "../lib/yt/pipeline.js";
+import { listBoard, createIdea, setStage, ideaForVideo, channelFor } from "../lib/yt/pipeline.js";
+import { storeFor } from "../lib/yt/store.js";
 import { queueYsm, listYsm, cancelYsm, nextYsm, ysmProgress, ysmDone } from "../lib/yt/ysm.js";
 import * as rnd from "../lib/yt/render.js";
 import * as thm from "../lib/yt/thumbs.js";
@@ -196,11 +197,12 @@ async function toggle(id, table, b, on) {
   if (!b.video_id) throw new HttpError(400, "video_id missing");
   if (on) await q(`INSERT INTO ${table}(workspace_id, video_id) VALUES($1,$2) ON CONFLICT DO NOTHING`, [id, b.video_id]);
   else await q(`DELETE FROM ${table} WHERE workspace_id=$1 AND video_id=$2`, [id, b.video_id]);
-  if (table === "yt_saved") {
-    // Saving puts the video under Production > Waiting for script; unsaving takes it off again while nothing has been done with it.
-    if (on) await queueSaved(id);
-    else await q(`DELETE FROM yt_productions WHERE workspace_id=$1 AND source_video_id=$2 AND status='queued'
-        AND (script IS NULL OR script='') AND ysm_run_id IS NULL`, [id, b.video_id]);
+  // Saving (starring) puts the video in the content pipeline at Stage Ideas = Production > Waiting for script,
+  // unless a record already references it. Unsaving leaves the record alone: the pipeline is the source of truth.
+  if (table === "yt_saved" && on) {
+    const r = await videoIdea(id, b.video_id);
+    await q(`UPDATE yt_saved SET pipeline_id=$1 WHERE workspace_id=$2 AND video_id=$3`, [r.item.id, id, b.video_id]);
+    return { ok: true, existing: !!r.existing, item: r.item };
   }
   return { ok: true };
 }
@@ -270,25 +272,26 @@ async function productionRow(pr, full = false) {
   return d;
 }
 
-// A saved (starred) video sits in production under "Waiting for script". Saving queues it; this also picks up
-// videos saved before that, once: a video already in production (in any column, published included) is left alone.
-async function queueSaved(wsId) {
-  await q(`INSERT INTO yt_productions(workspace_id, source_video_id, format, status, notes)
-      SELECT s.workspace_id, s.video_id, 'long', 'queued', '' FROM yt_saved s
-      WHERE s.workspace_id=$1 AND NOT EXISTS (SELECT 1 FROM yt_productions p WHERE p.workspace_id=s.workspace_id AND p.source_video_id=s.video_id)
-      ORDER BY s.saved_at`, [wsId]);
+/** A YouTube video's pipeline record (existing or new). Used by starring and Produce. */
+async function videoIdea(wsId, videoId, opts = {}) {
+  const ws = await wsOr404(wsId);
+  const vid = await ensureVideo(videoId || "");
+  const s = vid ? await videoStats(vid) : null;
+  if (!s) throw new HttpError(400, "Video not found");
+  return ok(await ideaForVideo(ws, { id: s.id, title: s.title }, opts));
 }
 
+// Old Production cards (Neon yt_productions, before 2026-12-31) are copied once into the pipeline and then left
+// read-only: a copied card (pipeline_id set) is no longer listed here, so the content machine skips it too.
 async function productions(p) {
-  if (p.get("workspace")) await queueSaved(+p.get("workspace"));
   // A card whose Get scripting run has finished moves from Waiting for script to Script ready
   // (before any listing, so the content machine never picks it up as still waiting).
   await q(`UPDATE yt_productions p SET status='scripted', scripted_at=COALESCE(p.scripted_at, r.finished_at, now()), updated_at=now()
       FROM yt_ysm_runs r WHERE p.ysm_run_id=r.id AND r.status='done' AND p.status='queued'`);
-  const conds = [], args = [];
+  const conds = ["pipeline_id IS NULL"], args = [];
   if (p.get("status")) { args.push(p.get("status")); conds.push(`status=$${args.length}`); }
   if (p.get("workspace")) { args.push(+p.get("workspace")); conds.push(`workspace_id=$${args.length}`); }
-  const rows = await q(`SELECT * FROM yt_productions ${conds.length ? "WHERE " + conds.join(" AND ") : ""} ORDER BY created_at DESC`, args);
+  const rows = await q(`SELECT * FROM yt_productions WHERE ${conds.join(" AND ")} ORDER BY created_at DESC`, args);
   const items = await Promise.all(rows.map(r => productionRow(r)));
   const runIds = rows.map(r => r.ysm_run_id).filter(Boolean);
   if (runIds.length) {
@@ -432,10 +435,60 @@ async function ideaProduce(iid, b) {
   return r;
 }
 
-// Ideas board: the Ideas stage for this workspace's channel, from every source.
+// Production board: the content pipeline's stages for this workspace's channel (lib/yt/pipeline.js listBoard),
+// with the source video's stats for a record that references a YouTube video.
 async function boardList(id) {
-  const [board, runs, st] = await Promise.all([listIdeas(await wsOr404(id)), listYsm(id), feedStatus(id)]);
-  return { ...board, ysm: runs, pc_online: st.pc_online };
+  const [board, runs, st, legacy] = await Promise.all([listBoard(await wsOr404(id)), listYsm(id), feedStatus(id),
+    one(`SELECT COUNT(*)::int AS n FROM yt_productions WHERE workspace_id=$1 AND pipeline_id IS NULL`, [id])]);
+  const vids = [...new Set(board.items.map(i => i.video_id).filter(Boolean))];
+  const stats = new Map(await Promise.all(vids.map(async v => [v, await videoStats(v).catch(() => null)])));
+  for (const it of board.items) {
+    const s = it.video_id && stats.get(it.video_id);
+    it.video = s ? { id: s.id, title: s.title, thumb: s.thumb, channel: s.channel, views: s.views, multiplier: s.multiplier, url: s.url } : null;
+  }
+  return { ...board, ysm: runs, pc_online: st.pc_online, legacy: legacy.n };
+}
+
+// One-time copy of the old Production cards into the pipeline. Neon status → stage. Nothing is deleted.
+const LEGACY_STAGE = { queued: "Ideas", scripted: "Scripting", in_production: "Production", published: "Live" };
+async function legacyCopy(id, b) {
+  const ws = await wsOr404(id);
+  const rows = await q(`SELECT * FROM yt_productions WHERE workspace_id=$1 AND pipeline_id IS NULL ORDER BY created_at`, [id]);
+  const out = { total: rows.length, copied: 0, already: 0, no_video: 0, done: 0 };
+  const look = async pr => {
+    // A card that Get scripting already scripted has its record: the one YSM saved.
+    const run = pr.ysm_run_id ? await one(`SELECT record_id FROM yt_ysm_runs WHERE id=$1 AND status='done' AND record_id IS NOT NULL`, [pr.ysm_run_id]) : null;
+    const s = pr.source_video_id ? await videoStats(pr.source_video_id).catch(() => null) : null;
+    return { pr, rec: run?.record_id || null, s };
+  };
+  if (b.dry) {
+    const store = await storeFor(channelFor(ws).table);
+    for (const x of await Promise.all(rows.map(look))) {
+      if (x.rec || (x.s && await store.findRef(x.s.id))) out.already++;
+      else if (x.s) out.copied++; else out.no_video++;
+    }
+    return { ...out, dry: true, by_status: rows.reduce((a, r) => (a[r.status] = (a[r.status] || 0) + 1, a), {}) };
+  }
+  // A batch at a time, so one call stays well inside the function time limit; the page calls again until a batch
+  // copies nothing. A card whose video is no longer in the database is left as it is (and counted).
+  const lim = Math.min(+b.limit || 15, 25);
+  for (const pr of rows) {
+    if (out.done >= lim) break;
+    const { rec, s } = await look(pr);
+    let pid = rec;
+    if (!pid && s) {
+      const mine = pr.my_video_id ? await videoStats(pr.my_video_id).catch(() => null) : null;
+      const r = await ideaForVideo(ws, { id: s.id, title: s.title }, {
+        stage: LEGACY_STAGE[pr.status] || "Ideas", format: pr.format === "short" ? "Short" : "Long", notes: pr.notes,
+        extra: { "Content Machine Script": pr.script, "Published Video URL": mine?.url } });
+      pid = r.item.id; r.existing ? out.already++ : out.copied++;
+    } else if (pid) out.already++;
+    else { out.no_video++; continue; }
+    await q(`UPDATE yt_productions SET pipeline_id=$1, updated_at=now() WHERE id=$2`, [pid, pr.id]);
+    out.done++;
+  }
+  out.left = (await one(`SELECT COUNT(*)::int AS n FROM yt_productions WHERE workspace_id=$1 AND pipeline_id IS NULL`, [id])).n;
+  return out;
 }
 const ok = r => { if (r.error) throw new HttpError(r.status || 400, r.error); return r; };
 async function ysmQueue(id, b) { return ok(await queueYsm(await wsOr404(id), b)); }
@@ -512,6 +565,9 @@ const ROUTES = [
   ["POST", /^\/workspaces\/(\d+)\/unlink$/, (m, p, b) => link(N(m[1]), b, false)],
   ["GET", /^\/workspaces\/(\d+)\/ideas$/, (m, p) => ideas(N(m[1]), p)],
   ["POST", /^\/ideas\/(\d+)\/produce$/, (m, p, b) => ideaProduce(N(m[1]), b)],
+  ["POST", /^\/workspaces\/(\d+)\/pipeline$/, (m, p, b) => videoIdea(N(m[1]), b.video_id,
+    { format: { long: "Long", short: "Short" }[b.format] || "Long", notes: b.notes })],
+  ["POST", /^\/workspaces\/(\d+)\/legacy$/, (m, p, b) => legacyCopy(N(m[1]), b || {})],
   ["GET", /^\/workspaces\/(\d+)\/board$/, m => boardList(N(m[1]))],
   ["POST", /^\/workspaces\/(\d+)\/board$/, (m, p, b) => boardCreate(N(m[1]), b)],
   ["POST", /^\/workspaces\/(\d+)\/board\/(rec[A-Za-z0-9]{14}|[0-9a-f-]{36})\/stage$/, (m, p, b) => boardStage(N(m[1]), m[2], b)],
