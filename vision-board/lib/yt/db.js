@@ -80,6 +80,8 @@ const SCHEMA = [
      started_at TIMESTAMPTZ, finished_at TIMESTAMPTZ, updated_at TIMESTAMPTZ DEFAULT now())`,
   // what the Airtable record looked like before "Approve & render", put back if the render is cancelled
   `ALTER TABLE yt_render_jobs ADD COLUMN IF NOT EXISTS prev_stage TEXT, ADD COLUMN IF NOT EXISTS prev_approved BOOLEAN`,
+  // The multi-view choice made when the render was queued (the record's own column multiview is what the render reads).
+  `ALTER TABLE yt_render_jobs ADD COLUMN IF NOT EXISTS multiview BOOLEAN NOT NULL DEFAULT false`,
   // One open render per video, however it was started (skipped if old rows already break the rule)
   `DO $$ BEGIN CREATE UNIQUE INDEX IF NOT EXISTS yt_render_jobs_one_open ON yt_render_jobs(record_id) WHERE status IN ('preparing','queued','rendering');
      EXCEPTION WHEN unique_violation THEN NULL; END $$`,

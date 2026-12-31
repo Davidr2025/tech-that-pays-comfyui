@@ -36,6 +36,7 @@ const COLUMN = {
   "VidIQ Title Score": "vidiq_title_score", "Title Option 2": "title_option_2", "Title Option 3": "title_option_3",
   "Thumbnail Concept 1": "thumbnail_concept_1", "Thumbnail Expression": "thumbnail_expression",
   "Render Command": "render_command", "Final Video URL": "final_video_url", "Render Cost USD": "render_cost_usd",
+  Multiview: "multiview",   // render in multi-view (wide + three-quarter + punch-in); chosen before the render starts
 };
 
 function toRecord(row) {

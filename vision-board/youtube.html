@@ -1265,24 +1265,27 @@ function outfitsSection(d) {
 
 function renderModal(rec) {
   const d = st.rend, v = d.videos.find(x => x.id === rec), m = document.getElementById('modal');
-  let pick = (d.outfits.find(o => o.default) || d.outfits[0] || {}).id;
+  let pick = (d.outfits.find(o => o.default) || d.outfits[0] || {}).id, mv = !!v.multiview;
   const draw = () => {
     const o = d.outfits.find(x => x.id === pick);
     m.innerHTML = `<h3>Approve &amp; render</h3><div class="note" style="margin:-8px 0 10px">${esc(v.title)}</div>
       <div class="fld"><label>Outfit</label><div class="ogrid">${d.outfits.map(x => outfitCard(x, { pick: true, on: x.id === pick })).join('')}</div></div>
       ${o && !o.tested ? `<div class="warn" style="margin-bottom:10px;background:color-mix(in srgb,#e67700 12%,transparent);border:1px solid color-mix(in srgb,#e67700 40%,transparent);border-radius:8px;padding:8px 12px;font-size:13px">This outfit hasn't been test-rendered. AI outfits can make the face or mouth drift. On a long video, a short test render first is safer.</div>` : ''}
-      <div class="fld"><label>What it costs</label><div class="note">${esc(estLine(v.est))}. Charged by Runpod (${money(d.clip_cost)} per clip) plus Fish Audio for the voice. Nothing is charged until it starts.</div></div>
+      <div class="fld"><label>Multi-view</label><div class="seg" id="mvSeg"><button data-mv="0" class="${mv ? '' : 'on'}">Off: one camera</button><button data-mv="1" class="${mv ? 'on' : ''}">On: multi-view</button></div>
+        <div class="hint">Multi-view cuts between a wide shot, a three-quarter angle and a punch-in close-up on phrase breaks.${mv ? ' <b>Costs more: 2 extra Kie camera views from the outfit photo (about 8 Kie credits) and roughly double the Runpod render time, so about twice the Runpod cost.</b>' : ' Off keeps the usual single camera.'}</div></div>
+      <div class="fld"><label>What it costs</label><div class="note">${esc(estLine(v.est))}${mv && v.est ? `, about ${money(v.est.cost * 2)} with multi-view` : ''}. Charged by Runpod (${money(d.clip_cost)} per clip) plus Fish Audio for the voice. Nothing is charged until it starts.</div></div>
       <div class="fld"><label>What happens</label><ol style="margin:0;padding-left:20px;font-size:13px;line-height:1.6">
         <li>The outfit goes on this video's record, which is ticked Approved.</li>
         <li>${d.pc_online ? 'Your server starts it within a minute' : 'Your server starts it once the helper is back online'}${d.queue.length ? `, after the ${d.queue.length} render${d.queue.length > 1 ? 's' : ''} ahead of it` : ''}. Your PC can be off.</li>
         <li>Each step shows on this tab. The finished video goes to Google Drive and you get the usual email.</li></ol></div>
       <div class="ft"><span class="sp"></span><button class="btn" onclick="closeAll()">Cancel</button>
-        <button class="btn primary" id="rGo" ${pick ? '' : 'disabled'}>${ic('play')}Render${v.est ? ` (about ${money(v.est.cost)})` : ''}</button></div>`;
+        <button class="btn primary" id="rGo" ${pick ? '' : 'disabled'}>${ic('play')}Render${mv ? ' multi-view' : ''}${v.est ? ` (about ${money(v.est.cost * (mv ? 2 : 1))})` : ''}</button></div>`;
     m.querySelectorAll('[data-o]').forEach(el => el.onclick = () => { pick = el.dataset.o; draw(); });
+    m.querySelectorAll('[data-mv]').forEach(el => el.onclick = () => { mv = el.dataset.mv === '1'; draw(); });
     document.getElementById('rGo').onclick = async () => {
       const b = document.getElementById('rGo'); b.disabled = true;
-      try { const r = await api(`/workspaces/${st.wsId}/render/${rec}`, { method: 'POST', body: { outfit_id: pick } });
-        closeAll(); toast(r.existing ? 'That video is already queued' : 'Queued. It starts within a minute on your server.', 6000); await refreshRender();
+      try { const r = await api(`/workspaces/${st.wsId}/render/${rec}`, { method: 'POST', body: { outfit_id: pick, multiview: mv } });
+        closeAll(); toast(r.existing ? 'That video is already queued' : `Queued${mv ? ' in multi-view' : ''}. It starts within a minute on your server.`, 6000); await refreshRender();
       } catch (e) { b.disabled = false; toast(e.message, 6000); }
     };
   };

@@ -235,13 +235,21 @@ async function startRender(v) {
     const pick = (board.outfits.find(o => o.default) || board.outfits[0]).id, ahead = board.queue.length;
     d.innerHTML = `<h2 id="rTitle">Start this render?</h2><p>${esc(r.title)}</p>
       <div class="outfits" role="radiogroup" aria-label="Outfit">${board.outfits.map(o => `<label>${o.image ? `<img src="${esc(o.image)}" alt="">` : ''}<span><input type="radio" name="outfit" value="${esc(o.id)}" ${o.id === pick ? 'checked' : ''}>${esc(o.name)}</span></label>`).join('')}</div>
-      <p><b>About $${r.est.cost.toFixed(2)} on Runpod</b>, plus the voice on Fish Audio if your voice plan charges for it. ${r.est.minutes} minute video, ready in about ${Math.round(r.est.clips * 10.5 + 3)} minutes${ahead ? `, after the ${ahead} ahead of it` : ''}.</p>
+      <label class="mvopt" style="display:flex;gap:10px;align-items:flex-start;margin:12px 0;padding:10px 12px;border:1px solid var(--line,#ddd);border-radius:10px;cursor:pointer">
+        <input type="checkbox" id="rMv" ${r.multiview ? 'checked' : ''} style="margin-top:3px">
+        <span><b>Multi-view</b>: cut between a wide shot, a three-quarter angle and a punch-in close-up.<br>
+        <small>Costs more: 2 extra Kie camera views from the outfit photo (about 8 Kie credits) and roughly double the Runpod render time, so about twice the Runpod cost.</small></span></label>
+      <p><b id="rCost">About $${r.est.cost.toFixed(2)} on Runpod</b>, plus the voice on Fish Audio if your voice plan charges for it. ${r.est.minutes} minute video, ready in about ${Math.round(r.est.clips * 10.5 + 3)} minutes${ahead ? `, after the ${ahead} ahead of it` : ''}.</p>
       <p>You can cancel in YouTube Research, Render tab, until it starts.</p>
       <div class="ract"><button class="btn btn-ghost" data-no>Cancel</button><button class="btn btn-primary" id="rGo">Start render ($${r.est.cost.toFixed(2)})</button></div>`;
+    const mvBox = $('rMv'), mvCost = () => { const c = r.est.cost * (mvBox.checked ? 2 : 1);
+      $('rCost').textContent = `About $${c.toFixed(2)} on Runpod${mvBox.checked ? ' with multi-view' : ''}`;
+      $('rGo').textContent = `Start ${mvBox.checked ? 'multi-view ' : ''}render ($${c.toFixed(2)})`; };
+    mvBox.onchange = mvCost; mvCost();
     $('rGo').onclick = async () => {
       $('rGo').disabled = true;
       try {
-        const done = await post(`/api/yt?r=/workspaces/${ws.id}/render/${id}`, { outfit_id: d.querySelector('[name=outfit]:checked').value });
+        const done = await post(`/api/yt?r=/workspaces/${ws.id}/render/${id}`, { outfit_id: d.querySelector('[name=outfit]:checked').value, multiview: $('rMv').checked });
         const helper = await post('/api/yt?r=/helper/wake').catch(() => ({}));
         d.close();
         toast(done.existing ? 'That video is already in the render queue.' : helper.awake ? 'Render queued. Your server starts it within a minute.' : 'Render queued, but your server didn\'t answer. It will start when the server is back.', 8000);

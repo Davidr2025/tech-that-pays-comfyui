@@ -158,7 +158,7 @@ export async function outfitDone(id, b) {
 
 // ------------------------------------------------------------------ the render queue
 const pubRender = r => r && ({ id: r.id, record_id: r.record_id, title: r.title, status: r.status, outfit_id: r.outfit_id,
-  outfit_name: r.outfit_name, stages: r.stages || [], clips_total: r.clips_total, clips_done: r.clips_done, cost: r.cost,
+  outfit_name: r.outfit_name, multiview: !!r.multiview, stages: r.stages || [], clips_total: r.clips_total, clips_done: r.clips_done, cost: r.cost,
   drive_url: r.drive_url, error: r.error, requested_at: r.requested_at, started_at: r.started_at, finished_at: r.finished_at });
 
 function toVideo(r, store) {
@@ -167,7 +167,7 @@ function toVideo(r, store) {
     has_script: !!f["Script JSON"], est: est.error ? null : est, script_error: f["Script JSON"] ? est.error || null : "No script yet",
     final_url: f["Final Video URL"] || null, thumb: f["Final Thumbnail URL"] || f["Thumbnail Concept 1"] || null,
     cost: f["Render Cost USD"] ?? null, image: (f.reference_image || [])[0]?.thumbnails?.large?.url || null,
-    image_path: r.image_path || null, url: store.url(r.id) };
+    image_path: r.image_path || null, multiview: !!f.Multiview, url: store.url(r.id) };
 }
 
 /** Everything the Render tab shows for this workspace's channel. */
@@ -209,12 +209,16 @@ export async function queueRender(ws, recId, b) {
     return { error: "Pick an outfit for this channel", status: 400 };
   // The job goes in first: the database allows one open render per video, so two clicks (or the Render tab and the
   // Video Pipeline board at once) can't both start it. It waits as "preparing" until the record is ready.
-  const r = await one(`INSERT INTO yt_render_jobs(workspace_id, table_id, record_id, title, outfit_id, outfit_name, clips_total, prev_stage, prev_approved, status)
-      VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,'preparing') ON CONFLICT DO NOTHING RETURNING *`,
-    [ws.id, ch.table, recId, f["Video Title"] || "(untitled)", outfit.id, outfit.name, est.clips, prev.stage, prev.approved]);
+  // Multi-view is stored on the record (column multiview), which the render reads. Only Supabase has that column.
+  const multiview = !!b.multiview;
+  if (multiview && store.kind !== "supabase") return { error: "Multi-view needs renders to read from Supabase", status: 400 };
+  const r = await one(`INSERT INTO yt_render_jobs(workspace_id, table_id, record_id, title, outfit_id, outfit_name, clips_total, prev_stage, prev_approved, status, multiview)
+      VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,'preparing',$10) ON CONFLICT DO NOTHING RETURNING *`,
+    [ws.id, ch.table, recId, f["Video Title"] || "(untitled)", outfit.id, outfit.name, est.clips, prev.stage, prev.approved, multiview]);
   if (!r) return { existing: true, job: pubRender(await one(`SELECT * FROM yt_render_jobs WHERE record_id=$1 ORDER BY id DESC LIMIT 1`, [recId])) };
   try {
-    await store.setOutfit(recId, outfit, { Approved: true, "Render Command": `start render ${recId}`, Stage: "Start Production" });
+    await store.setOutfit(recId, outfit, { Approved: true, "Render Command": `start render ${recId}`, Stage: "Start Production",
+      ...(store.kind === "supabase" ? { Multiview: multiview } : {}) });
   } catch (e) {
     await q(`UPDATE yt_render_jobs SET status='failed', finished_at=now(), error='Could not save the outfit on the video, so nothing was started' WHERE id=$1`, [r.id]);
     throw e;

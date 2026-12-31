@@ -49,6 +49,8 @@ way Mississauga Insider and Tech That Pays were built.
 A Kanban of every video record for both channels, one column per stage. Click a card for every field and the full script. Drag a card (or use **Move to** on the card, for phones) to change its stage.
 
 - **Data:** Supabase tables `tech_that_pays_videos` and `limitless_mortgages_videos`, through `api/videos.js` (signed-in cookie only).
+- **Multi-view:** both render dialogs (Render tab, Start Production) have a Multi-view on/off switch. The choice is saved
+  on the record in the Supabase column `multiview` (boolean, default false) and on `yt_render_jobs.multiview`; the render reads the record.
 - **Renders:** dropping a card on **Start Production** asks for the outfit, shows the cost, and puts the video in the Render tab's queue. Both places use that one queue, and the database allows one open render per video. Shorts aren't covered.
 - **Where records live:** `lib/yt/store.js` serves the Production board, the Render tab and YSM from Supabase or Airtable, following the Supabase table `data_switch` (skill `render`), the same row the render on the VPS reads.
 - **Outfit photos:** Supabase table `outfits`, files in the private storage bucket `avatars`.
