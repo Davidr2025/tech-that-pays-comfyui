@@ -98,6 +98,8 @@ const SCHEMA = [
      record_id TEXT NOT NULL, video_title TEXT, concept_url TEXT NOT NULL, size TEXT NOT NULL, prompt TEXT,
      status TEXT NOT NULL DEFAULT 'queued', image_path TEXT, error TEXT, credits NUMERIC,
      created_at TIMESTAMPTZ DEFAULT now(), updated_at TIMESTAMPTZ DEFAULT now())`,
+  // Tool balances (lib/yt/balances.js): last live reading, or a value recorded by hand / by an agent
+  `CREATE TABLE IF NOT EXISTS yt_balances(service TEXT PRIMARY KEY, amount NUMERIC, unit TEXT, note TEXT, source TEXT, recorded_at TIMESTAMPTZ DEFAULT now())`,
 ];
 
 export async function q(text, params = []) {

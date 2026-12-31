@@ -51,6 +51,12 @@ A Kanban of every video record for both channels, one column per stage. Click a 
 - **Data:** Supabase tables `tech_that_pays_videos` and `limitless_mortgages_videos`, through `api/videos.js` (signed-in cookie only).
 - **Multi-view:** both render dialogs (Render tab, Start Production) have a Multi-view on/off switch. The choice is saved
   on the record in the Supabase column `multiview` (boolean, default false) and on `yt_render_jobs.multiview`; the render reads the record.
+- **Tool balances** (sidebar, `lib/yt/balances.js`, `GET /balances`): read live each time the page opens or ↻ is pressed.
+  Kie (`KIE_API_KEY`), RunPod (`RUNPOD_API_KEY`, GraphQL `myself.clientBalance`) and Fish Audio (`FISH_AUDIO_API_KEY`,
+  `/wallet/self/api-credit`) are live when their key is set in Vercel, otherwise "unavailable" with the reason. vidIQ and
+  Subscribr have no balance API the dashboard can call: their value is recorded (pencil in the sidebar, or
+  `POST /balances/vidiq|subscribr {amount, source:"agent"}` with the content machine token) and shown with its date.
+  Last readings are kept in Neon `yt_balances`.
 - **Renders:** dropping a card on **Start Production** asks for the outfit, shows the cost, and puts the video in the Render tab's queue. Both places use that one queue, and the database allows one open render per video. Shorts aren't covered.
 - **Where records live:** `lib/yt/store.js` serves the Production board, the Render tab and YSM from Supabase or Airtable, following the Supabase table `data_switch` (skill `render`), the same row the render on the VPS reads.
 - **Outfit photos:** Supabase table `outfits`, files in the private storage bucket `avatars`.

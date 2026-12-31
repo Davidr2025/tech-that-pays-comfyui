@@ -280,6 +280,13 @@ input[type=range]{width:100%;accent-color:var(--acc);height:20px;margin:0}
   .crow{grid-template-columns:36px 1fr 80px 70px} .crow .hide-m{display:none}
   .top,.tabs,.filters,.row2,.grid,.trends{padding-left:16px;padding-right:16px} .ctable{margin:0 16px 30px}
 }
+.bal{margin-top:12px;border-top:1px solid var(--line,#e5e5e5);padding-top:10px}
+.bal .bhd{display:flex;justify-content:space-between;align-items:center;font-weight:600;margin-bottom:4px}
+.bal .bhd a{color:var(--mut)} .bal .bhd .i{width:13px;height:13px}
+.bal .brow{display:flex;flex-wrap:wrap;justify-content:space-between;padding:3px 0}
+.bal .brow b a{color:var(--mut)} .bal .brow .i{width:11px;height:11px}
+.bal .brow.na b{color:var(--mut);font-weight:500}
+.bal .bwhy{flex-basis:100%;font-size:10.5px;color:var(--mut);line-height:1.35}
 </style>
 </head>
 <body>
@@ -294,6 +301,7 @@ input[type=range]{width:100%;accent-color:var(--acc);height:20px;margin:0}
     <div class="bar"><i id="qBar" style="width:0"></i></div>
     <div>Resets midnight Pacific</div>
     <div id="sched" style="margin-top:10px"></div>
+    <div id="bal" class="bal"></div>
     <button class="btn ghost small" style="margin-top:10px;padding-left:0;color:var(--mut)" onclick="fetch('/api/logout',{method:'POST'}).then(()=>location.href='/login.html')">Sign out</button>
   </div>
 </aside>
@@ -488,6 +496,47 @@ function renderJob() {
   const j = st.job, w = ws();
   el.innerHTML = j.running ? `<div class="spin"></div>${esc(j.message)}` : (w ? `Last scan ${ago(w.last_scan)}` : '');
   const b = document.getElementById('scanBtn'); if (b) b.disabled = !!j.running;
+}
+
+// ------------------------------------------------------------------ tool balances (sidebar)
+const BAL_FMT = b => b.amount == null ? '–' : b.unit === 'usd' ? '$' + (+b.amount).toFixed(2) : Math.round(+b.amount).toLocaleString('en-US');
+async function loadBalances(manual) {
+  const el = document.getElementById('bal'); if (!el) return;
+  if (manual) el.querySelector('.bhd b')?.replaceChildren('checking…');
+  try { st.bal = await api('/balances'); } catch (e) { st.bal = { error: e.message }; }
+  renderBalances();
+}
+function renderBalances() {
+  const el = document.getElementById('bal'); if (!el) return;
+  const d = st.bal;
+  if (!d) { el.innerHTML = `<div class="bhd"><span>Tool balances</span><b>loading…</b></div>`; return; }
+  if (d.error) { el.innerHTML = `<div class="bhd"><span>Tool balances</span><b>error</b></div><div class="bwhy">${esc(d.error)}</div>`; return; }
+  el.innerHTML = `<div class="bhd"><span>Tool balances</span><a href="#" onclick="loadBalances(true);return false" title="Check again">${ic('refresh')}</a></div>`
+    + d.items.map(b => {
+      const prev = b.last && b.last.amount != null ? `last seen ${BAL_FMT({ ...b, amount: b.last.amount })}, ${ago(b.last.at)}` : '';
+      let val, sub, cls = '';
+      if (b.mode === 'live') { val = BAL_FMT(b); sub = `live${b.note ? ' · ' + esc(b.note) : ''}`; }
+      else if (b.mode === 'recorded') {
+        val = BAL_FMT(b); cls = 'rec';
+        sub = b.amount == null ? 'not recorded yet' : `recorded ${ago(b.at)}${b.source === 'agent' ? ' by an agent' : ''}`;
+      } else { val = 'unavailable'; cls = 'na'; sub = esc(b.why) + (prev ? ' · ' + prev : ''); }
+      return `<div class="brow ${cls}" title="${esc(b.used_for || '')}${b.mode === 'recorded' ? ' · ' + esc(b.why) : ''}">
+        <span>${esc(b.name)}</span><b>${val}${b.mode === 'recorded' ? ` <a href="#" onclick="balModal('${b.id}');return false" title="Record the current balance">${ic('edit')}</a>` : ''}</b>
+        <div class="bwhy">${sub}</div></div>`;
+    }).join('');
+}
+function balModal(id) {
+  const b = st.bal.items.find(x => x.id === id);
+  const m = document.getElementById('modal');
+  m.innerHTML = `<h3>Record the ${esc(b.name)} balance</h3>
+    <div class="fld"><label>Credits left now</label><input id="balAmt" type="number" min="0" step="any" value="${b.amount ?? ''}"></div>
+    <div class="hint">${esc(b.why)}. The value shows with the date you recorded it, so an old number is easy to spot.</div>
+    <div class="ft"><span class="sp"></span><button class="btn" onclick="closeAll()">Cancel</button><button class="btn primary" id="balGo">Save</button></div>`;
+  m.classList.add('on'); document.getElementById('scrim').classList.add('on');
+  document.getElementById('balGo').onclick = async () => {
+    try { await api(`/balances/${id}`, { method: 'POST', body: { amount: document.getElementById('balAmt').value } }); closeAll(); loadBalances(); toast(`${b.name} balance saved`); }
+    catch (e) { toast(e.message); }
+  };
 }
 
 function render() {
@@ -1538,6 +1587,7 @@ function closeAll() { ['drawer', 'modal', 'scrim'].forEach(i => document.getElem
   }
 }
 if (TAB_DEFAULTS[st.tab]) Object.assign(st.f, TAB_DEFAULTS[st.tab]);
+renderBalances(); loadBalances();
 Promise.all([loadState(), wakeHelper()]).then(loadTab).catch(e => { document.getElementById('main').innerHTML = `<div class="empty"><h3>Can't reach the server</h3><div>${esc(e.message)}</div></div>`; });
 setInterval(() => { if (!st.job.running) loadState(); }, 60000);
 </script>

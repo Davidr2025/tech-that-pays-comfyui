@@ -11,6 +11,7 @@ import { storeFor } from "../lib/yt/store.js";
 import { queueYsm, listYsm, cancelYsm, nextYsm, ysmProgress, ysmDone } from "../lib/yt/ysm.js";
 import * as rnd from "../lib/yt/render.js";
 import * as thm from "../lib/yt/thumbs.js";
+import { balances, recordBalance } from "../lib/yt/balances.js";
 import { channelAnalytics, disconnect as ytDisconnect } from "../lib/yt/analytics.js";
 import { feedDay, feedStatus, requestBreakdowns, nextRequest, saveBreakdown, finishRequest } from "../lib/yt/feed.js";
 import { compute, topicTable, videoStats, myVideos, titleDiff, scriptStats, shingleSimilarity, diagnose, growthFraction } from "../lib/yt/engine.js";
@@ -27,7 +28,9 @@ const TOKEN_ROUTES = [/^GET \/production(\/\d+)?$/, /^POST \/production\/\d+\/sc
   /^GET \/render\/next$/, /^POST \/render\/\d+\/progress$/, /^POST \/render\/\d+\/done$/,
   /^GET \/outfits\/next$/, /^POST \/outfits\/jobs\/\d+\/done$/,
   // Thumbnails tab: the VPS helper makes final thumbnails with kie.ai
-  /^GET \/thumbs\/next$/, /^POST \/thumbs\/jobs\/\d+\/done$/];
+  /^GET \/thumbs\/next$/, /^POST \/thumbs\/jobs\/\d+\/done$/,
+  // Tool balances: an agent with the vidIQ or Subscribr connector can record what it sees
+  /^POST \/balances\/(vidiq|subscribr)$/];
 
 class HttpError extends Error { constructor(status, msg) { super(msg); this.status = status; } }
 const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json" } });
@@ -588,6 +591,11 @@ async function wakeHelper() {
 const ROUTES = [
   ["GET", /^\/state$/, () => state()],
   ["POST", /^\/helper\/wake$/, () => wakeHelper()],
+  ["GET", /^\/balances$/, () => balances()],
+  ["POST", /^\/balances\/(\w+)$/, async (m, p, b) => {
+    try { return await recordBalance(m[1], b, b.source === "agent" ? "agent" : "manual"); }
+    catch (e) { if (e.status) throw new HttpError(e.status, e.message); throw e; }
+  }],
   ["POST", /^\/workspaces$/, (m, p, b) => createWs(b)],
   ["PATCH", /^\/workspaces\/(\d+)$/, (m, p, b) => updateWs(N(m[1]), b)],
   ["DELETE", /^\/workspaces\/(\d+)$/, m => deleteWs(N(m[1]))],
