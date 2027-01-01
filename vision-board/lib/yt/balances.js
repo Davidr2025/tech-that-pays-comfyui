@@ -38,7 +38,7 @@ const LIVE = {
     },
   },
   fish: {
-    name: "Fish Audio", env: "FISH_AUDIO_API_KEY", unit: "usd", used_for: "Voiceovers",
+    name: "Fish Audio", env: "FISH_AUDIO_API_KEY", unit: "usd", used_for: "Voiceovers", free: "on the free voice, so this isn't used",   // VPS .env FISH_AUDIO_MODEL=s2.1-pro-free
     async read(key) {
       const d = await getJson("https://api.fish.audio/wallet/self/api-credit", { headers: { Authorization: `Bearer ${key}` } });
       return num(d?.credit ?? d?.balance ?? d?.data?.credit);
@@ -58,7 +58,7 @@ export async function balances() {
   const last = Object.fromEntries(rows.map(r => [r.service, r]));
   const items = await Promise.all(SERVICES.map(async id => {
     const live = LIVE[id], rec = RECORDED[id], cfg = live || rec;
-    const base = { id, name: cfg.name, unit: cfg.unit, used_for: cfg.used_for };
+    const base = { id, name: cfg.name, unit: cfg.unit, used_for: cfg.used_for, free: cfg.free };
     const prev = last[id] ? { amount: num(last[id].amount), unit: last[id].unit, note: last[id].note, source: last[id].source, at: last[id].recorded_at } : null;
     if (rec) return { ...base, mode: "recorded", why: rec.why, ...(prev || { amount: null }) };
     const key = process.env[live.env];

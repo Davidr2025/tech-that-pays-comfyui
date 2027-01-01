@@ -327,6 +327,7 @@ input[type=range]{width:100%;accent-color:var(--acc);height:20px;margin:0}
 <div class="drawer" id="drawer"></div>
 <div class="modal" id="modal"></div>
 
+<script src="/yt-panels.js"></script>
 <script>
 const I = {
   board:'<rect x="3" y="4" width="5" height="16" rx="1"/><rect x="10" y="4" width="5" height="11" rx="1"/><rect x="17" y="4" width="4" height="7" rx="1"/>',
@@ -542,7 +543,7 @@ function renderBalances() {
         sub = b.amount == null ? 'not recorded yet' : `recorded ${ago(b.at)}${b.source === 'agent' ? ' by an agent' : ''}`;
       } else if (b.mode === 'pc') {
         val = BAL_FMT(b); cls = 'rec';
-        sub = b.amount == null ? 'press refresh to read it from your PC' : `${b.note ? `<b>${esc(b.note)}</b> · ` : ''}checked ${ago(b.at)} by your PC`;
+        sub = b.amount == null ? 'press refresh to read it from your PC' : `${b.free ? `${esc(b.free)} · ` : b.note ? `<b>${esc(b.note)}</b> · ` : ''}checked ${ago(b.at)} by your PC`;
       } else { val = 'unavailable'; cls = 'na'; sub = esc(b.why) + (prev ? ' · ' + prev : ''); }
       return `<div class="brow ${cls}" title="${esc(b.used_for || '')}${b.mode === 'recorded' ? ' · ' + esc(b.why) : ''}">
         <span>${esc(b.name)}</span><b>${val}${b.mode === 'recorded' ? ` <a href="#" onclick="balModal('${b.id}');return false" title="Record the current balance">${ic('edit')}</a>` : ''}</b>
@@ -1393,17 +1394,38 @@ function zoomImg(src) { const z = document.createElement('div'); z.className = '
 const TJ_OPEN = j => j.status === 'queued' || j.status === 'working';
 function thumbsTabHtml() {
   const d = st.thumbs; if (!d) return '';
+  setTimeout(mountConcepts);
   const finals = d.jobs.filter(j => j.status === 'done' && j.image_url), open = d.jobs.filter(j => TJ_OPEN(j) || j.status === 'failed');
-  return `<div class="ihead">${ic('image')}<span>Thumbnail concepts for ${esc(d.channel)} from the <b>/thumbnail</b> skill. Press <b>Make final</b> on the one you like: your server makes it with kie.ai, paid from your kie.ai credits.</span>
-      <span style="flex:1"></span>${helperPill(d)}</div>
+  return `<div class="ihead">${ic('image')}<span>Thumbnails for ${esc(d.channel)}. Press <b>Create thumbnail</b>, pick a video and choose how many you want. Then press <b>Make final</b> on the one you like.</span>
+      <span style="flex:1"></span>${helperPill(d)}<button class="btn primary" onclick="conceptModal()">${ic('image')}Create thumbnail</button></div>
+    <div data-concepts hidden><div class="sec"><h3>New concepts</h3></div><div class="ideas" style="padding-bottom:0"><div id="cptBox"></div></div></div>
     ${open.length ? `<div class="sec"><h3>Being made</h3></div><div class="ideas" style="padding-bottom:0"><div class="ogrid">${open.map(thumbJobCard).join('')}</div></div>` : ''}
     <div class="sec"><h3>Finals <span class="ct">${finals.length}</span></h3></div>
     <div class="ideas" style="padding-bottom:0">${finals.length ? `<div class="ogrid">${finals.map(thumbJobCard).join('')}</div>`
       : `<div class="empty"><b>No finals yet</b><div>Pick a concept below and press <b>Make final</b>.</div></div>`}</div>
-    <div class="sec"><h3>Concepts <span class="ct">${d.videos.length}</span></h3></div>
+    <div class="sec"><h3>Concepts saved on videos <span class="ct">${d.videos.length}</span></h3></div>
     ${d.videos.length ? d.videos.map(thumbVideo).join('')
-      : `<div class="ideas"><div class="empty"><b>No concepts saved yet</b><div>Run <b>/thumbnail</b> in Claude on a video. Its concepts show here.</div></div></div>`}
+      : `<div class="ideas"><div class="empty"><b>No concepts saved yet</b><div>Concepts saved by the <b>/thumbnail</b> skill in Claude show here.</div></div></div>`}
     <div style="height:28px"></div>`;
+}
+// New concepts made from here (lib/yt/concepts.js). The panel's node is kept, so a redraw of the tab doesn't reload it.
+let cptNode = null, cptPanel = null, cptWs = null;
+function mountConcepts() {
+  const box = document.getElementById('cptBox'); if (!box) return;
+  const isNew = !cptNode || cptWs !== st.wsId;
+  if (isNew) { cptNode = document.createElement('div'); cptWs = st.wsId; }
+  if (cptNode.parentNode !== box) box.replaceChildren(cptNode);
+  if (isNew) cptPanel = conceptPanel(cptNode, { api: ytApi(cptWs), toast, wake: wakeHelper, finals: reloadThumbs }); else cptPanel.load();
+}
+async function reloadThumbs() { const w = st.wsId, d = await api(`/workspaces/${w}/thumbs`); if (w !== st.wsId) return; st.thumbs = d; if (st.tab === 'thumbs') render(); thumbPoll(); }
+async function conceptModal() {
+  const m = document.getElementById('modal'), ws = st.wsId; let list;
+  try { list = (await api(`/workspaces/${ws}/concepts/videos`)).videos; } catch (e) { return toast(e.message, 6000); }
+  m.innerHTML = `<h3>Create thumbnail</h3><div class="fld"><label for="cptVid">Video</label><select id="cptVid"><option value="">Pick a video…</option>${list.map(v => `<option value="${esc(v.id)}">${esc(v.title)} (${esc(v.stage || 'no stage')})</option>`).join('')}</select></div>
+    <div id="cptForm"></div><div class="ft"><span class="sp"></span><button class="btn" onclick="closeAll();cptPanel?.load()">Close</button></div>`;
+  document.getElementById('cptVid').onchange = e => { const n = document.createElement('div'); document.getElementById('cptForm').replaceChildren(n);
+    if (e.target.value) conceptPanel(n, { api: ytApi(ws), toast, wake: wakeHelper, record: e.target.value, finals: reloadThumbs }); };
+  m.classList.add('wide', 'on'); document.getElementById('scrim').classList.add('on');
 }
 function thumbVideo(v) {
   return `<div class="tvid"><div class="row"><b>${esc(v.title)}</b><span class="pill neutral">${esc(v.stage)}</span></div>
@@ -1523,34 +1545,41 @@ function outfitsSection(d) {
       <div class="note">AI outfits change only the clothes. Before using a new one on a full video, render one short video with it and tick <b>Mark tested</b> if the face and mouth look right.</div></div>`;
 }
 
+// for the shared panels (yt-panels.js)
+const ytApi = (ws = st.wsId) => (method, path, body) => api(`/workspaces/${ws}${path}`, { method, body });
 function renderModal(rec) {
   const d = st.rend, v = d.videos.find(x => x.id === rec), m = document.getElementById('modal');
-  let pick = (d.outfits.find(o => o.default) || d.outfits[0] || {}).id, mv = !!v.multiview;
+  let pick = (d.outfits.find(o => o.default) || d.outfits[0] || {}).id, views = null;
+  const mvNode = document.createElement('div');   // kept across redraws, so its pictures and choices stay
+  const showCost = () => { const b = document.getElementById('rGo'); if (!b || !views || !mvNode.isConnected) return;
+    const s = views.state(), cost = s.cost ?? v.est?.cost;
+    b.disabled = !pick || !s.ready; b.innerHTML = s.ready ? `${ic('play')}Render${s.multiview ? ' multi-view' : ''}${cost != null ? ` (about ${money(cost)})` : ''}` : 'Accept the angles first';
+    document.getElementById('mvCost').textContent = s.multiview && cost != null ? `, about ${money(cost)} with this multi-view` : ''; };
   const draw = () => {
     const o = d.outfits.find(x => x.id === pick);
     m.innerHTML = `<h3>Approve &amp; render</h3><div class="note" style="margin:-8px 0 10px">${esc(v.title)}</div>
       <div class="fld"><label>Outfit</label><div class="ogrid">${d.outfits.map(x => outfitCard(x, { pick: true, on: x.id === pick })).join('')}</div>
         <button class="btn" style="margin-top:8px" onclick="outfitMakeModal()">${ic('shirt')}New outfit</button></div>
       ${o && !o.tested ? `<div class="warn" style="margin-bottom:10px;background:color-mix(in srgb,#e67700 12%,transparent);border:1px solid color-mix(in srgb,#e67700 40%,transparent);border-radius:8px;padding:8px 12px;font-size:13px">This outfit hasn't been test-rendered. AI outfits can make the face or mouth drift. On a long video, a short test render first is safer.</div>` : ''}
-      <div class="fld"><label>Multi-view</label><div class="seg" id="mvSeg"><button data-mv="0" class="${mv ? '' : 'on'}">Off: one camera</button><button data-mv="1" class="${mv ? 'on' : ''}">On: multi-view</button></div>
-        <div class="hint">Multi-view cuts between a wide shot, a three-quarter angle and a punch-in close-up on phrase breaks.${mv ? ' <b>Costs more: 2 extra Kie camera views from the outfit photo (about 8 Kie credits) and roughly double the Runpod render time, so about twice the Runpod cost.</b>' : ' Off keeps the usual single camera.'}</div></div>
-      <div class="fld"><label>What it costs</label><div class="note">${esc(estLine(v.est))}${mv && v.est ? `, about ${money(v.est.cost * 2)} with multi-view` : ''}. Charged by Runpod (${money(d.clip_cost)} per clip) plus Fish Audio for the voice. Nothing is charged until it starts.</div></div>
+      <div class="fld"><label>Camera angles</label><div id="mvBox"></div></div>
+      <div class="fld"><label>What it costs</label><div class="note">${esc(estLine(v.est))}<span id="mvCost"></span>. Charged by Runpod (${money(d.clip_cost)} per clip) plus Fish Audio for the voice. Nothing is charged until it starts.</div></div>
       <div class="fld"><label>What happens</label><ol style="margin:0;padding-left:20px;font-size:13px;line-height:1.6">
         <li>The outfit goes on this video's record, which is ticked Approved.</li>
         <li>${d.pc_online ? 'Your server starts it within a minute' : 'Your server starts it once the helper is back online'}${d.queue.length ? `, after the ${d.queue.length} render${d.queue.length > 1 ? 's' : ''} ahead of it` : ''}. Your PC can be off.</li>
         <li>Each step shows on this tab. The finished video goes to Google Drive and you get the usual email.</li></ol></div>
       <div class="ft"><span class="sp"></span><button class="btn" onclick="closeAll()">Cancel</button>
-        <button class="btn primary" id="rGo" ${pick ? '' : 'disabled'}>${ic('play')}Render${mv ? ' multi-view' : ''}${v.est ? ` (about ${money(v.est.cost * (mv ? 2 : 1))})` : ''}</button></div>`;
-    m.querySelectorAll('[data-o]').forEach(el => el.onclick = () => { pick = el.dataset.o; draw(); });
-    m.querySelectorAll('[data-mv]').forEach(el => el.onclick = () => { mv = el.dataset.mv === '1'; draw(); });
+        <button class="btn primary" id="rGo" disabled></button></div>`;
+    document.getElementById('mvBox').append(mvNode); showCost();
+    m.querySelectorAll('[data-o]').forEach(el => el.onclick = () => { pick = el.dataset.o; views?.setOutfit(pick); draw(); });
     document.getElementById('rGo').onclick = async () => {
-      const b = document.getElementById('rGo'); b.disabled = true;
-      try { const r = await api(`/workspaces/${st.wsId}/render/${rec}`, { method: 'POST', body: { outfit_id: pick, multiview: mv } });
-        closeAll(); toast(r.existing ? 'That video is already queued' : `Queued${mv ? ' in multi-view' : ''}. It starts within a minute on your server.`, 6000); await refreshRender();
+      const b = document.getElementById('rGo'), s = views.state(); if (!s.ready) return; b.disabled = true;
+      try { const r = await api(`/workspaces/${st.wsId}/render/${rec}`, { method: 'POST', body: { outfit_id: pick, multiview: s.multiview, layout: s.layout } });
+        closeAll(); toast(r.existing ? 'That video is already queued' : `Queued${s.multiview ? ' in multi-view' : ''}. It starts within a minute on your server.`, 6000); await refreshRender();
       } catch (e) { b.disabled = false; toast(e.message, 6000); }
     };
   };
   m.classList.add('wide'); draw();
+  if (pick) views = multiViewPanel(mvNode, { api: ytApi(), toast, wake: wakeHelper, est: v.est, on: v.multiview, layout: v.mv_layout, outfit: pick, change: () => setTimeout(() => showCost()) });
   m.classList.add('on'); document.getElementById('scrim').classList.add('on');
 }
 

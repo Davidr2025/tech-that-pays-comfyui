@@ -102,7 +102,9 @@ function supabaseStore(tableId) {
     },
     /** Put the chosen outfit on the video. produce_video.py makes its own link when the render starts. */
     async setOutfit(id, outfit, fields) {
-      const [saved] = await sb("PATCH", path, { query: idFilter(id), body: { ...toRow(fields).row, render_image_path: outfit.image_path } });
+      const { row, extra } = toRow(fields), body = { ...row, render_image_path: outfit.image_path };
+      if (Object.keys(extra).length) body.research_extra = { ...((await one(id))?.research_extra || {}), ...extra };
+      const [saved] = await sb("PATCH", path, { query: idFilter(id), body });
       if (!saved) throw new Error("That video isn't in Supabase");
     },
     async thumbnailFace() {

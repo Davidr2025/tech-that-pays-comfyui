@@ -47,7 +47,7 @@
   #toast:empty{display:none}
   .stagepick{font:inherit;font-size:13px;font-weight:600;padding:6px 9px;border:1px solid var(--border-strong);border-radius:8px;background:var(--surface);color:var(--ink)}
   .stagepick-l{font-size:12.5px;color:var(--ink-2);margin-left:10px}
-  #render{margin:auto;height:max-content;max-height:90vh;width:min(620px,calc(100vw - 24px));border-radius:14px;padding:22px}
+  #render{margin:auto;height:max-content;max-height:90vh;width:min(760px,calc(100vw - 24px));border-radius:14px;padding:22px}
   #render h2{font-size:20px;font-weight:600;margin:0 0 4px} #render p{font-size:14px;line-height:1.5;margin:8px 0;color:var(--ink-2)}
   .outfits{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px;margin:14px 0}
   .outfits label{border:1px solid var(--border-strong);border-radius:10px;overflow:hidden;cursor:pointer;font-size:13px;font-weight:600}
@@ -82,6 +82,7 @@
     main{padding:16px 0 58px} .head{padding:0 16px} .kanban{padding:4px 16px 12px} .kcol{flex-basis:min(82vw,276px)}
     .fld{grid-template-columns:1fr;gap:2px} .tools input[type=search]{max-width:none;flex-basis:100%}
   }
+.btn:disabled{opacity:.5;cursor:default}
 </style>
 </head>
 <body>
@@ -122,6 +123,7 @@
 <dialog id="render" aria-labelledby="rTitle"></dialog>
 <div id="toast" role="status"></div>
 
+<script src="/yt-panels.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -219,10 +221,16 @@ async function move(v, to) {
   catch (err) { v.stage = from; draw(); toast(err.message, 8000); if (err.data?.stale) load(true); }
 }
 
+const pickWorkspace = list => list.find(w => /mortgage/i.test(`${w.name} ${w.niche || ''}`) === (channel === 'limitless-mortgages'));
+const money = n => `$${Number(n).toFixed(2)}`;
+// for the shared panels (yt-panels.js)
+const ytApi = ws => (method, path, body) => { const [p, qs] = path.split('?'), url = `/api/yt?r=/workspaces/${ws.id}${p}${qs ? '&' + qs : ''}`; return method === 'GET' ? call(url) : post(url, body); };
+const wakeServer = async () => { const h = await post('/api/yt?r=/helper/wake').catch(() => ({})); if (!h.awake) toast('Your server didn\'t answer. It will be made when it\'s back.', 8000); };
+
 const OUTFIT_IDEAS = ['a navy suit with a white open-collar shirt', 'a fitted charcoal blazer over a black t-shirt', 'a light blue button-down shirt, sleeves rolled', 'a dark green quarter-zip pullover'];
 // The outfit part of the Start Production window: pick one, or make a new one with the same AI outfit maker as the Render tab.
 // Returns {pick()}: the outfit chosen now. A preview is only saved when David presses Keep, and is then the one picked.
-function outfitPicker(d, ws, board, box) {
+function outfitPicker(d, ws, board, box, picked) {
   let outfits = board.outfits, jobs = board.outfit_jobs, pick = (outfits.find(o => o.default) || outfits[0]).id, timer = null, drawn = '';
   const url = `/api/yt?r=/workspaces/${ws.id}`, live = () => d.open && box.isConnected;
   const open = j => ['queued', 'working'].includes(j.status), shown = () => jobs.filter(j => open(j) || ['done', 'failed'].includes(j.status));
@@ -235,7 +243,7 @@ function outfitPicker(d, ws, board, box) {
       <p>Only the clothes change, starting from the outfit picked above. About $0.02 of kie.ai credits and 30 seconds. Nothing is saved until you press Keep.</p>
       <div class="ract" style="margin-top:8px"><button type="button" class="btn btn-ghost btn-sm" data-hide>Close</button><button class="btn btn-primary btn-sm" data-make>Make preview</button></div></form>`;
   const $$ = s => box.querySelector(s), form = $$('.newout'), desc = $$('textarea');
-  const note = () => { $$('.untested').hidden = !!outfits.find(o => o.id === pick)?.tested; };
+  const note = () => { picked?.(pick); $$('.untested').hidden = !!outfits.find(o => o.id === pick)?.tested; };
   const drawOutfits = () => {
     $$('.outfits').innerHTML = outfits.map(o => `<label>${o.image ? `<img src="${esc(o.image)}" alt="">` : ''}<span><input type="radio" name="outfit" value="${esc(o.id)}" ${o.id === pick ? 'checked' : ''}>${esc(o.name)}</span></label>`).join('');
     note();
@@ -293,8 +301,7 @@ async function startRender(v) {
   const stop = text => { d.innerHTML = `<h2 id="rTitle">Not ready to render</h2><p>${esc(text)}</p><div class="ract"><button class="btn btn-ghost" data-no>Close</button></div>`; };
   try {
     const { workspaces } = await call('/api/yt?r=/state');
-    const isMortgage = w => /mortgage/i.test(`${w.name} ${w.niche || ''}`);
-    const ws = workspaces.find(w => isMortgage(w) === (channel === 'limitless-mortgages'));
+    const ws = pickWorkspace(workspaces);
     if (!ws) return stop('YouTube Research has no workspace for this channel. Add one there first.');
     const board = await call(`/api/yt?r=/workspaces/${ws.id}/render`);
     if (!d.open) return;
@@ -308,22 +315,21 @@ async function startRender(v) {
     const ahead = board.queue.length;
     d.innerHTML = `<h2 id="rTitle">Start this render?</h2><p>${esc(r.title)}</p>
       <div id="rOutfits"></div>
-      <label class="mvopt" style="display:flex;gap:10px;align-items:flex-start;margin:12px 0;padding:10px 12px;border:1px solid var(--line,#ddd);border-radius:10px;cursor:pointer">
-        <input type="checkbox" id="rMv" ${r.multiview ? 'checked' : ''} style="margin-top:3px">
-        <span><b>Multi-view</b>: cut between a wide shot, a three-quarter angle and a punch-in close-up.<br>
-        <small>Costs more: 2 extra Kie camera views from the outfit photo (about 8 Kie credits) and roughly double the Runpod render time, so about twice the Runpod cost.</small></span></label>
+      <h3 style="font-size:15px;margin:14px 0 8px">Camera angles</h3><div id="rViews"></div>
       <p><b id="rCost">About $${r.est.cost.toFixed(2)} on Runpod</b>, plus the voice on Fish Audio if your voice plan charges for it. ${r.est.minutes} minute video, ready in about ${Math.round(r.est.clips * 10.5 + 3)} minutes${ahead ? `, after the ${ahead} ahead of it` : ''}.</p>
       <p>You can cancel in YouTube Research, Render tab, until it starts.</p>
       <div class="ract"><button class="btn btn-ghost" data-no>Cancel</button><button class="btn btn-primary" id="rGo">Start render ($${r.est.cost.toFixed(2)})</button></div>`;
-    const outfit = outfitPicker(d, ws, board, $('rOutfits'));
-    const mvBox = $('rMv'), mvCost = () => { const c = r.est.cost * (mvBox.checked ? 2 : 1);
-      $('rCost').textContent = `About $${c.toFixed(2)} on Runpod${mvBox.checked ? ' with multi-view' : ''}`;
-      $('rGo').textContent = `Start ${mvBox.checked ? 'multi-view ' : ''}render ($${c.toFixed(2)})`; };
-    mvBox.onchange = mvCost; mvCost();
+    const views = multiViewPanel($('rViews'), { api: ytApi(ws), toast, wake: wakeServer, est: r.est, on: r.multiview, layout: r.mv_layout,
+      outfit: (board.outfits.find(o => o.default) || board.outfits[0]).id, change: () => setTimeout(() => showCost()) });
+    const outfit = outfitPicker(d, ws, board, $('rOutfits'), id => views.setOutfit(id));
+    const showCost = () => { if (!d.open || !$('rGo')) return; const s = views.state(), c = money(s.cost ?? r.est.cost);
+      $('rCost').textContent = `About ${c} on Runpod${s.multiview ? ' with multi-view' : ''}`;
+      $('rGo').disabled = !s.ready; $('rGo').textContent = s.ready ? `Start ${s.multiview ? 'multi-view ' : ''}render (${c})` : 'Accept the angles first'; };
     $('rGo').onclick = async () => {
+      const s = views.state(); if (!s.ready) return;
       $('rGo').disabled = true;
       try {
-        const done = await post(`/api/yt?r=/workspaces/${ws.id}/render/${id}`, { outfit_id: outfit.pick(), multiview: $('rMv').checked });
+        const done = await post(`/api/yt?r=/workspaces/${ws.id}/render/${id}`, { outfit_id: outfit.pick(), multiview: s.multiview, layout: s.layout });
         const helper = await post('/api/yt?r=/helper/wake').catch(() => ({}));
         d.close();
         toast(done.existing ? 'That video is already in the render queue.' : helper.awake ? 'Render queued. Your server starts it within a minute.' : 'Render queued, but your server didn\'t answer. It will start when the server is back.', 8000);
@@ -376,9 +382,16 @@ async function open(id) {
     const r = await api({ channel, id });
     if (mine !== opening) return;
     const known = new Set([...GROUPS.flatMap(g => g[1]), 'id', 'video_title', 'stage', 'script_json', 'research_extra', 'created_at']);
-    d.innerHTML = head(r) + '<div class="dbody">' + GROUPS.map(([t, keys]) => group(t, keys.map(k => [k, r[k]]))).join('') + script(r.script_json)
+    const canThumb = r.format !== 'Shorts' && name(r);
+    d.innerHTML = head(r) + '<div class="dbody">' + (canThumb ? '<div class="grp"><h3>Create thumbnail</h3><div id="dThumb"></div></div>' : '') + GROUPS.map(([t, keys]) => group(t, keys.map(k => [k, r[k]]))).join('') + script(r.script_json)
       + group('Other fields', Object.entries(r.research_extra || {}).map(([k, x]) => ['', x, k]))
       + group('More', Object.entries(r).filter(([k]) => !known.has(k))) + '</div>';
+    if (canThumb) {
+      const box = $('dThumb'), ws = await call('/api/yt?r=/state').then(x => pickWorkspace(x.workspaces)).catch(() => null);
+      if (!box.isConnected) return;
+      if (ws) conceptPanel(box, { api: ytApi(ws), toast, wake: wakeServer, record: r.airtable_record_id || r.id });
+      else box.textContent = 'Could not open the thumbnail maker. Refresh the page to try again.';
+    }
   } catch (err) {
     if (mine === opening) d.querySelector('.dbody').innerHTML = `<p>${esc(err.message)}</p>`;
   }

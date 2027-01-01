@@ -11,6 +11,8 @@ import { storeFor } from "../lib/yt/store.js";
 import { queueYsm, listYsm, cancelYsm, nextYsm, ysmProgress, ysmDone } from "../lib/yt/ysm.js";
 import * as rnd from "../lib/yt/render.js";
 import * as thm from "../lib/yt/thumbs.js";
+import * as vws from "../lib/yt/views.js";
+import * as cpt from "../lib/yt/concepts.js";
 import { balances, recordBalance } from "../lib/yt/balances.js";
 import { scriptsFor, pasteScript, queueClaude, nextClaude, claudeResult, discardDraft, keepScript, compareSummary } from "../lib/yt/scripts.js";
 import { startSubscribr, approveSubscribr, cancelSubscribr, nextSubscribr, subscribrResult, markSeen } from "../lib/yt/subscribr.js";
@@ -29,6 +31,9 @@ const TOKEN_ROUTES = [/^GET \/production(\/\d+)?$/, /^POST \/production\/\d+\/sc
   // Render tab: the VPS helper runs renders and makes AI outfit images
   /^GET \/render\/next$/, /^POST \/render\/\d+\/progress$/, /^POST \/render\/\d+\/done$/,
   /^GET \/outfits\/next$/, /^POST \/outfits\/jobs\/\d+\/done$/,
+  // Multi-view angle pictures and new thumbnail concepts, also made by the VPS helper
+  /^GET \/views\/next$/, /^POST \/views\/jobs\/\d+\/done$/,
+  /^GET \/concepts\/next$/, /^POST \/concepts\/\d+\/(progress|done)$/,
   // Thumbnails tab: the VPS helper makes final thumbnails with kie.ai
   /^GET \/thumbs\/next$/, /^POST \/thumbs\/jobs\/\d+\/done$/,
   // Tool balances: an agent with the vidIQ or Subscribr connector can record what it sees
@@ -64,7 +69,7 @@ async function handle(request) {
     if (!match) continue;
     try { return json(await fn(match, p, body)); }
     catch (e) {
-      if (e instanceof HttpError) return json({ error: e.message, code: e.code }, e.status);
+      if (e instanceof HttpError || e.expose) return json({ error: e.message, code: e.code }, e.status);
       if (e instanceof QuotaError) return json({ error: e.message }, 429);
       console.error(e);
       return json({ error: `${e.name}: ${e.message}` }, 500);
@@ -678,6 +683,28 @@ const ROUTES = [
     const w = await wsOr404(N(m[1])); if (!w.my_channel_id) throw new HttpError(400, "No channel linked");
     return ytDisconnect(w.my_channel_id);
   }],
+  // Multi-view: versions and angle pictures per outfit (lib/yt/views.js)
+  ["GET", /^\/workspaces\/(\d+)\/views$/, async (m, p) => {
+    const [board, st] = await Promise.all([vws.viewsBoard(await wsOr404(N(m[1])), p.get("outfit_id")), feedStatus(N(m[1]))]);
+    return { ...board, pc_online: st.pc_online };
+  }],
+  ["POST", /^\/workspaces\/(\d+)\/views\/make$/, async (m, p, b) => ok(await vws.makeViews(await wsOr404(N(m[1])), b))],
+  ["POST", /^\/workspaces\/(\d+)\/views\/accept$/, async (m, p, b) => ok(await vws.acceptViews(await wsOr404(N(m[1])), b))],
+  ["POST", /^\/workspaces\/(\d+)\/views\/(\d+)\/discard$/, async m => ok(await vws.discardView(await wsOr404(N(m[1])), N(m[2])))],
+  ["GET", /^\/views\/next$/, () => vws.nextView()],
+  ["POST", /^\/views\/jobs\/(\d+)\/done$/, async (m, p, b) => ok(await vws.viewDone(N(m[1]), b))],
+  // Create thumbnail: new concepts for a video (lib/yt/concepts.js)
+  ["GET", /^\/workspaces\/(\d+)\/concepts$/, async (m, p) => {
+    const ws = await wsOr404(N(m[1])), rec = p.get("record_id"), list = ok(await cpt.conceptList(ws, rec));
+    const [finals, st] = await Promise.all([rec ? thm.finalsFor(ws, rec) : [], feedStatus(ws.id)]);
+    return { ...list, finals, pc_online: st.pc_online };
+  }],
+  ["GET", /^\/workspaces\/(\d+)\/concepts\/videos$/, async m => cpt.conceptVideos(await wsOr404(N(m[1])))],
+  ["POST", /^\/workspaces\/(\d+)\/concepts$/, async (m, p, b) => ok(await cpt.queueConcepts(await wsOr404(N(m[1])), b))],
+  ["POST", /^\/workspaces\/(\d+)\/concepts\/(\d+)\/discard$/, async (m, p, b) => ok(await cpt.discardConcept(await wsOr404(N(m[1])), N(m[2]), Number.isInteger(b.i) ? b.i : null))],
+  ["GET", /^\/concepts\/next$/, () => cpt.nextConcepts()],
+  ["POST", /^\/concepts\/(\d+)\/progress$/, async (m, p, b) => ok(await cpt.conceptProgress(N(m[1]), b))],
+  ["POST", /^\/concepts\/(\d+)\/done$/, async (m, p, b) => ok(await cpt.conceptsDone(N(m[1]), b))],
   // Thumbnails tab (lib/yt/thumbs.js)
   ["GET", /^\/workspaces\/(\d+)\/thumbs$/, async m => {
     const [board, st] = await Promise.all([thm.thumbsBoard(await wsOr404(N(m[1]))), feedStatus(N(m[1]))]);

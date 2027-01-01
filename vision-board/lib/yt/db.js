@@ -98,6 +98,17 @@ const SCHEMA = [
      record_id TEXT NOT NULL, video_title TEXT, concept_url TEXT NOT NULL, size TEXT NOT NULL, prompt TEXT,
      status TEXT NOT NULL DEFAULT 'queued', image_path TEXT, error TEXT, credits NUMERIC,
      created_at TIMESTAMPTZ DEFAULT now(), updated_at TIMESTAMPTZ DEFAULT now())`,
+  // Multi-view angle pictures per outfit (lib/yt/views.js); the version picked is kept with the render
+  `CREATE TABLE IF NOT EXISTS yt_view_jobs(id SERIAL PRIMARY KEY, workspace_id INT NOT NULL, outfit_id TEXT NOT NULL, outfit_path TEXT NOT NULL,
+     view TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'queued', image_path TEXT, note TEXT, error TEXT, credits NUMERIC,
+     created_at TIMESTAMPTZ DEFAULT now(), updated_at TIMESTAMPTZ DEFAULT now())`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS yt_view_jobs_one_open ON yt_view_jobs(outfit_path, view) WHERE status IN ('queued','working')`,
+  `ALTER TABLE yt_render_jobs ADD COLUMN IF NOT EXISTS mv_layout TEXT`,
+  // Create thumbnail (lib/yt/concepts.js): 1 to 3 concepts per run, made by the VPS helper with Claude and vidIQ
+  `CREATE TABLE IF NOT EXISTS yt_concept_jobs(id SERIAL PRIMARY KEY, workspace_id INT NOT NULL, video_table TEXT NOT NULL, record_id TEXT NOT NULL,
+     video_title TEXT, count INT NOT NULL, note TEXT, status TEXT NOT NULL DEFAULT 'queued', stage TEXT, concepts JSONB NOT NULL DEFAULT '[]'::jsonb,
+     error TEXT, created_at TIMESTAMPTZ DEFAULT now(), updated_at TIMESTAMPTZ DEFAULT now())`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS yt_concept_jobs_one_open ON yt_concept_jobs(video_table, record_id) WHERE status IN ('queued','working')`,
   // Tool balances (lib/yt/balances.js): last live reading, or a value recorded by hand / by an agent
   // Script compare (lib/yt/scripts.js): every script written for one pipeline card
   `CREATE TABLE IF NOT EXISTS yt_script_drafts(id SERIAL PRIMARY KEY, workspace_id INT NOT NULL, record_id TEXT NOT NULL, source TEXT NOT NULL,

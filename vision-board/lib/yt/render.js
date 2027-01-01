@@ -12,6 +12,7 @@
 import { q, one } from "./db.js";
 import { channelFor } from "./pipeline.js";
 import { storeFor, isRecordId } from "./store.js";
+import { layoutById, layoutClips, acceptedViews, LAYOUTS, DEFAULT_LAYOUT } from "./views.js";
 
 const LONG_FORMAT = "16:9";                      // the Render tab covers the two long-form tables for now
 const CHANNEL_NAME = { tblLeJUl8iwpcpDXq: "Tech That Pays", tbl88nDLHsYQaQjzs: "Limitless Mortgages" };
@@ -47,7 +48,10 @@ export function countClips(scriptJson) {
   }
   if (cur) clips++;
   const words = texts.join(" ").split(/\s+/).filter(Boolean).length;
-  return { clips, words, minutes: Math.round(words / 150 * 10) / 10, cost: Math.round(clips * CLIP_COST * 100) / 100 };
+  const chars = pieces.reduce((n, p) => n + p.length, 0);
+  // what each multi-view version would cost on RunPod for this script
+  const multiview = Object.fromEntries(LAYOUTS.map(l => { const n = layoutClips(l, chars); return [l.id, { clips: n, cost: Math.round(n * CLIP_COST * 100) / 100 }]; }));
+  return { clips, words, multiview, minutes: Math.round(words / 150 * 10) / 10, cost: Math.round(clips * CLIP_COST * 100) / 100 };
 }
 
 // ------------------------------------------------------------------ outfits
@@ -158,7 +162,7 @@ export async function outfitDone(id, b) {
 
 // ------------------------------------------------------------------ the render queue
 const pubRender = r => r && ({ id: r.id, record_id: r.record_id, title: r.title, status: r.status, outfit_id: r.outfit_id,
-  outfit_name: r.outfit_name, multiview: !!r.multiview, stages: r.stages || [], clips_total: r.clips_total, clips_done: r.clips_done, cost: r.cost,
+  outfit_name: r.outfit_name, multiview: !!r.multiview, mv_layout: r.mv_layout || null, stages: r.stages || [], clips_total: r.clips_total, clips_done: r.clips_done, cost: r.cost,
   drive_url: r.drive_url, error: r.error, requested_at: r.requested_at, started_at: r.started_at, finished_at: r.finished_at });
 
 function toVideo(r, store) {
@@ -167,7 +171,8 @@ function toVideo(r, store) {
     has_script: !!f["Script JSON"], est: est.error ? null : est, script_error: f["Script JSON"] ? est.error || null : "No script yet",
     final_url: f["Final Video URL"] || null, thumb: f["Final Thumbnail URL"] || f["Thumbnail Concept 1"] || null,
     cost: f["Render Cost USD"] ?? null, image: (f.reference_image || [])[0]?.thumbnails?.large?.url || null,
-    image_path: r.image_path || null, multiview: !!f.Multiview, url: store.url(r.id) };
+    image_path: r.image_path || null, multiview: !!f.Multiview,
+    mv_layout: layoutById(f.multiview_layout)?.id || DEFAULT_LAYOUT, url: store.url(r.id) };
 }
 
 /** Everything the Render tab shows for this workspace's channel. */
@@ -212,13 +217,19 @@ export async function queueRender(ws, recId, b) {
   // Multi-view is stored on the record (column multiview), which the render reads. Only Supabase has that column.
   const multiview = !!b.multiview;
   if (multiview && store.kind !== "supabase") return { error: "Multi-view needs renders to read from Supabase", status: 400 };
-  const r = await one(`INSERT INTO yt_render_jobs(workspace_id, table_id, record_id, title, outfit_id, outfit_name, clips_total, prev_stage, prev_approved, status, multiview)
-      VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,'preparing',$10) ON CONFLICT DO NOTHING RETURNING *`,
-    [ws.id, ch.table, recId, f["Video Title"] || "(untitled)", outfit.id, outfit.name, est.clips, prev.stage, prev.approved, multiview]);
+  // Only with angle pictures David has accepted for this outfit: the render uses exactly those.
+  const layout = multiview ? layoutById(b.layout) : null;
+  if (multiview && !layout) return { error: "Pick a multi-view version. Refresh the page if you don't see them.", status: 400 };
+  const views = layout ? await acceptedViews(outfit.image_path, layout) : null;
+  if (layout && !views) return { error: "Preview and accept the camera angles for this outfit first", status: 409 };
+  const r = await one(`INSERT INTO yt_render_jobs(workspace_id, table_id, record_id, title, outfit_id, outfit_name, clips_total, prev_stage, prev_approved, status, multiview, mv_layout)
+      VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,'preparing',$10,$11) ON CONFLICT DO NOTHING RETURNING *`,
+    [ws.id, ch.table, recId, f["Video Title"] || "(untitled)", outfit.id, outfit.name, layout ? est.multiview[layout.id].clips : est.clips, prev.stage, prev.approved, multiview, layout?.id || null]);
   if (!r) return { existing: true, job: pubRender(await one(`SELECT * FROM yt_render_jobs WHERE record_id=$1 ORDER BY id DESC LIMIT 1`, [recId])) };
   try {
     await store.setOutfit(recId, outfit, { Approved: true, "Render Command": `start render ${recId}`, Stage: "Start Production",
-      ...(store.kind === "supabase" ? { Multiview: multiview } : {}) });
+      ...(store.kind === "supabase" ? { Multiview: multiview } : {}),
+      ...(layout ? { multiview_layout: layout.id, multiview_views: views } : {}) });
   } catch (e) {
     await q(`UPDATE yt_render_jobs SET status='failed', finished_at=now(), error='Could not save the outfit on the video, so nothing was started' WHERE id=$1`, [r.id]);
     throw e;

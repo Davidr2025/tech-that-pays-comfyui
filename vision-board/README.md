@@ -49,8 +49,20 @@ way Mississauga Insider and Tech That Pays were built.
 A Kanban of every video record for both channels, one column per stage. Click a card for every field and the full script. Drag a card (or use **Move to** on the card, for phones) to change its stage.
 
 - **Data:** Supabase tables `tech_that_pays_videos` and `limitless_mortgages_videos`, through `api/videos.js` (signed-in cookie only).
-- **Multi-view:** both render dialogs (Render tab, Start Production) have a Multi-view on/off switch. The choice is saved
-  on the record in the Supabase column `multiview` (boolean, default false) and on `yt_render_jobs.multiview`; the render reads the record.
+- **Multi-view** (`lib/yt/views.js`, panel in `yt-panels.js`, v2 2027-01-02): both render dialogs list the versions in
+  `LAYOUTS` (v2, v3, v4), each with sample pictures of its angles (private bucket `avatars`, `samples/multiview/<angle>.jpg`).
+  David previews the angles in the chosen outfit, accepts them, and only then can a multi-view render start.
+  - Pictures belong to the **outfit** (Neon `yt_view_jobs`), so an accepted set is reused for later videos. A new outfit photo
+    needs new pictures. Pictures an earlier render paid for are offered instead of bought again.
+  - Made by the VPS helper with kie.ai: `GET /views/next`, `POST /views/jobs/<id>/done` (bearer token). The instructions live in
+    `multiview.py` on the VPS (`PICTURES`). A picture ordered once is never ordered twice, even after a restart.
+  - The render gets `multiview`, `research_extra.multiview_layout` and `research_extra.multiview_views` on the record and buys nothing itself.
+  - **New version:** add it to `LAYOUTS` here and in `multiview.py` (same id and order). A new angle also needs an entry in `ANGLES`,
+    `PICTURES` and a sample picture. `multiview.py` refuses an id it doesn't know before spending.
+- **Create thumbnail** (`lib/yt/concepts.js`, v1 2027-01-02): on a video card here and on the Thumbnails tab. David picks 1 to 3
+  concepts (22 vidIQ credits each). The VPS helper runs Claude Code, which designs them and has vidIQ draw them from his headshot
+  (`GET /concepts/next`, `POST /concepts/<id>/progress|done`). A hook (`vidiq_cap.py`) blocks any order past the number he picked,
+  and a run that stops is never repeated by itself. Concepts stay in Neon `yt_concept_jobs`, images in the bucket `thumbnails`.
 - **Compare scripts** (Production cards, `lib/yt/scripts.js`, Neon `yt_script_drafts`; v2 2027-01-01): tick YSM, Claude direct
   and/or Subscribr and they write at the same time; vidIQ and others are pasted in. Up to 4 scripts side by side. Drafts are kept
   however often the window closes, and the card's button says "N scripts ready, pick one". **Nothing reaches the card until

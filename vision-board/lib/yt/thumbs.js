@@ -10,6 +10,7 @@
 import { q, one } from "./db.js";
 import { channelFor } from "./pipeline.js";
 import { VIDEO_TABLES, isRecordId, idFilter } from "./store.js";
+import { conceptFor, signThumbs as sign } from "./concepts.js";
 import { sb, sbAll, supabaseReady } from "../supabase.js";
 
 export const SIZES = { yt: { label: "YouTube 1280×720", w: 1280, h: 720 }, "4k": { label: "4K for ads (3840×2160)", w: 3840, h: 2160 } };
@@ -25,11 +26,6 @@ function tableFor(ws) {
 }
 
 const base = () => process.env.SUPABASE_URL.replace(/\/+$/, "");
-async function sign(paths, seconds = 6 * 3600) {
-  if (!paths.length) return new Map();
-  const rows = await sb("POST", `/storage/v1/object/sign/${BUCKET}`, { body: { expiresIn: seconds, paths } });
-  return new Map(rows.filter(r => r.signedURL).map(r => [r.path, `${base()}/storage/v1${r.signedURL}`]));
-}
 
 /** The final prompt the helper sends to kie.ai with the concept (and David's headshot) as reference images. */
 export function finalPrompt(size, expression) {
@@ -71,23 +67,32 @@ export async function thumbsBoard(ws) {
   };
 }
 
+/** One video's finals, for the Create thumbnail panel. */
+export async function finalsFor(ws, recordId) {
+  const jobs = await q(`SELECT * FROM yt_thumb_jobs WHERE video_table=$1 AND record_id=$2 AND status <> 'discarded' ORDER BY id DESC LIMIT 12`, [tableFor(ws).table, recordId]);
+  const urls = await sign(jobs.map(j => j.image_path).filter(Boolean));
+  return jobs.map(j => pub(j, urls));
+}
+
 /** Queue a final. The page has already shown David the price and he confirmed. */
 export async function queueFinal(ws, b) {
   const t = tableFor(ws);
   if (!isRecordId(b.record_id)) return { error: "Bad video id", status: 400 };
   if (!SIZES[b.size]) return { error: "Pick a size", status: 400 };
-  const n = Number(b.concept);
+  const fresh = b.concept_job ? await conceptFor(t.table, Number(b.concept_job), Number(b.concept_i)) : null;   // made from the dashboard
+  if (b.concept_job && fresh?.record_id !== b.record_id) return { error: "That concept is gone", status: 404 };
+  const n = fresh ? 1 : Number(b.concept);
   if (![1, 2, 3].includes(n)) return { error: "Pick a concept", status: 400 };
   const [row] = await sb("GET", `/rest/v1/${t.table}`, { query: {
     select: `id,airtable_record_id,video_title,working_title,thumbnail_concept_${n},thumbnail_expression`, ...idFilter(b.record_id) } });
-  const concept = row?.[`thumbnail_concept_${n}`];
-  if (!/^https:\/\//.test(concept || "")) return { error: "That concept is no longer on the video", status: 404 };
+  const concept = fresh ? fresh.url : row?.[`thumbnail_concept_${n}`];
+  if (!row || !/^(https:\/\/|storage:)/.test(concept || "")) return { error: "That concept is no longer on the video", status: 404 };
   const open = await one(`SELECT count(*)::int AS n FROM yt_thumb_jobs WHERE status = ANY($1)`, [OPEN]);
   if (open.n >= 4) return { error: "Four thumbnails are already being made. Wait for those first.", status: 429 };
   const r = await one(`INSERT INTO yt_thumb_jobs(workspace_id, video_table, record_id, video_title, concept_url, size, prompt)
       VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING *`,
     [ws.id, t.table, row.airtable_record_id || row.id, row.video_title || row.working_title || "", concept, b.size,
-     finalPrompt(b.size, row.thumbnail_expression)]);
+     finalPrompt(b.size, fresh ? fresh.expression : row.thumbnail_expression)]);
   return { ok: true, job: pub(r, new Map()) };
 }
 
@@ -112,9 +117,10 @@ export async function nextFinal() {
     const [s] = await sb("POST", "/storage/v1/object/sign/avatars", { body: { expiresIn: 3600, paths: [face.image_path] } });
     if (s?.signedURL) headshot = `${base()}/storage/v1${s.signedURL}`;
   }
-  const s = SIZES[r.size];
+  const s = SIZES[r.size], stored = r.concept_url.match(/^storage:(.+)$/)?.[1];
+  const concept = stored ? (await sign([stored], 3600)).get(stored) : r.concept_url;
   return { job: { id: r.id, size: r.size, width: s.w, height: s.h, aspect_ratio: "16:9", resolution: r.size === "4k" ? "4K" : "1K",
-    prompt: r.prompt, image_urls: [r.concept_url, headshot].filter(Boolean) } };
+    prompt: r.prompt, image_urls: [concept, headshot].filter(Boolean) } };
 }
 
 /** The helper reports back. A good result is copied into Supabase storage now, because kie.ai's link expires. */
