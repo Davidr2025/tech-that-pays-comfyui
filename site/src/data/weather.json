@@ -1,12 +1,12 @@
 {
-  "updatedAt": "2026-12-31T22:50:26.700Z",
+  "updatedAt": "2027-01-01T02:44:37.904Z",
   "source": "Open-Meteo",
   "sourceUrl": "https://open-meteo.com/",
   "current": {
-    "temp": 1,
+    "temp": 0,
     "feelsLike": -3,
-    "text": "Partly cloudy",
-    "icon": "⛅"
+    "text": "Overcast",
+    "icon": "☁️"
   },
   "days": [
     {
@@ -19,23 +19,23 @@
     },
     {
       "date": "2027-01-01",
-      "max": 3,
+      "max": 4,
       "min": 0,
-      "precipChance": 47,
+      "precipChance": 42,
+      "text": "Heavy snow",
+      "icon": "❄️"
+    },
+    {
+      "date": "2027-01-02",
+      "max": 1,
+      "min": -1,
+      "precipChance": 35,
       "text": "Overcast",
       "icon": "☁️"
     },
     {
-      "date": "2027-01-02",
-      "max": 3,
-      "min": -1,
-      "precipChance": 37,
-      "text": "Snow",
-      "icon": "🌨️"
-    },
-    {
       "date": "2027-01-03",
-      "max": 3,
+      "max": 2,
       "min": -1,
       "precipChance": 0,
       "text": "Clear",
@@ -51,11 +51,11 @@
     },
     {
       "date": "2027-01-05",
-      "max": 5,
+      "max": 7,
       "min": 1,
       "precipChance": 15,
-      "text": "Overcast",
-      "icon": "☁️"
+      "text": "Drizzle",
+      "icon": "🌦️"
     }
   ]
 }
