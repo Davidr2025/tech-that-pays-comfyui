@@ -119,6 +119,11 @@ videos from channels he follows, trending title phrases, his own videos vs the o
   per channel, with the Google account (or brand account) that owns it. The refresh token is AES-GCM encrypted with a key
   derived from `SESSION_SECRET` in Neon `yt_oauth`; results are cached 6 hours in `yt_analytics_cache`. Env:
   `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`. A metric YouTube doesn't return is shown as "–", never estimated.
+  Impressions and CTR: the Analytics API refuses them ("The query is not supported"), so `lib/yt/reach.js` uses the
+  YouTube Reporting API's daily Reach report (`channel_reach_basic_a1`). The first refresh creates the reporting job
+  (Neon `yt_reach_jobs`); each refresh downloads new daily CSVs into `yt_reach_days` (a re-issued day replaces the old
+  one) and sums the window; CTR is weighted by impressions. Needs the **YouTube Reporting API** enabled in the Google
+  Cloud project of `GOOGLE_CLIENT_ID`; until then the page says so. Same sign-in and scope (`yt-analytics.readonly`).
 - **Thumbnails tab** (`lib/yt/thumbs.js`): shows the concepts the `/thumbnail` skill saved on each video
   (`thumbnail_concept_1..3`) and their VidIQ scores (`thumbnail_concept_scores`, e.g. `{"1": 82}`; blank = not scored,
   never guessed). **Make final** (YouTube 1280×720, or 4K for ads) queues a row in Neon `yt_thumb_jobs`; nothing on

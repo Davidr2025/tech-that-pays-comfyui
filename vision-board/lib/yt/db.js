@@ -104,6 +104,12 @@ const SCHEMA = [
      status TEXT NOT NULL DEFAULT 'done', script TEXT, script_json TEXT, text_hash TEXT, words INT, cost_usd NUMERIC, cost_note TEXT, model TEXT,
      error TEXT, kept_at TIMESTAMPTZ, created_at TIMESTAMPTZ DEFAULT now(), updated_at TIMESTAMPTZ DEFAULT now())`,
   `CREATE INDEX IF NOT EXISTS yt_script_drafts_rec ON yt_script_drafts(record_id)`,
+  // Impressions and CTR from the YouTube Reporting API's daily Reach report (lib/yt/reach.js)
+  `CREATE TABLE IF NOT EXISTS yt_reach_jobs(channel_id TEXT PRIMARY KEY, job_id TEXT NOT NULL, created_at TIMESTAMPTZ DEFAULT now())`,
+  `CREATE TABLE IF NOT EXISTS yt_reach_reports(job_id TEXT NOT NULL, report_id TEXT NOT NULL, day DATE, created TIMESTAMPTZ, rows INT,
+     loaded_at TIMESTAMPTZ DEFAULT now(), PRIMARY KEY(job_id, report_id))`,
+  `CREATE TABLE IF NOT EXISTS yt_reach_days(channel_id TEXT NOT NULL, video_id TEXT NOT NULL, day DATE NOT NULL, impressions NUMERIC, ctr NUMERIC,
+     report_created TIMESTAMPTZ, PRIMARY KEY(channel_id, video_id, day))`,
   // Subscribr script runs (lib/yt/subscribr.js): queued from Compare scripts, run by subscribr_helper.py on David's PC
   `CREATE TABLE IF NOT EXISTS yt_subscribr_jobs(id SERIAL PRIMARY KEY, workspace_id INT NOT NULL, record_id TEXT NOT NULL,
      state TEXT NOT NULL DEFAULT 'quote', brief TEXT, title TEXT, quote_credits NUMERIC, balance_credits NUMERIC, quote_note TEXT,

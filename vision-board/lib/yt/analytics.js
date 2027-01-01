@@ -6,6 +6,7 @@
 // Tokens never leave the server and are never shown on the page. Numbers come straight from the
 // YouTube Analytics API; a metric the API doesn't return is left blank, never estimated.
 import { q, one } from "./db.js";
+import { syncReach, reachFor, ReachOff } from "./reach.js";
 
 export const SCOPES = [
   "https://www.googleapis.com/auth/yt-analytics.readonly",
@@ -105,41 +106,44 @@ async function report(token, params) {
 }
 
 const BASE = "views,estimatedMinutesWatched,averageViewDuration,averageViewPercentage";
-const REACH = "videoThumbnailImpressions,videoThumbnailImpressionsClickRate";
 
-/** Last-28-day numbers per video (top 200 by views) and for the channel. Cached for a few hours. */
+/** Last-28-day numbers per video (top 200 by views) and for the channel. Cached for a few hours.
+ *  Views and watch time: YouTube Analytics API. Impressions and CTR: the Analytics API refuses them
+ *  ("The query is not supported"), so they come from the Reporting API's daily Reach report (lib/yt/reach.js). */
 async function fetchStats(channelId) {
   const token = await accessToken(channelId);
   const end = new Date(Date.now() - 2 * 864e5), start = new Date(end.getTime() - (DAYS - 1) * 864e5);  // YouTube data lags ~2 days
   const range = { startDate: ymd(start), endDate: ymd(end) };
   const notes = [];
-  // Views/watch time and reach (impressions, CTR) are asked for in separate queries: if YouTube refuses the
-  // reach metrics, the rest still shows, and the reason is shown on the page and logged instead of a silent blank.
   const rows = await report(token, { ...range, dimensions: "video", metrics: BASE, sort: "-views", maxResults: "200" });
   const [total] = await report(token, { ...range, metrics: BASE });
-  let reachRows = [], reachTotal = null;
+  let reach = { videos: {}, channel: null, days: 0 }, reach_status = null;
   try {
-    reachRows = await report(token, { ...range, dimensions: "video", metrics: REACH, sort: "-videoThumbnailImpressions", maxResults: "200" });
+    reach_status = await syncReach(channelId, token);
+    reach = await reachFor(channelId, range.startDate, range.endDate);
+    if (!reach.days) {
+      notes.push(reach_status.job_new || !reach_status.reports
+        ? `Impressions and CTR come from YouTube's daily Reach report, switched on ${new Date(reach_status.job_created_at).toISOString().slice(0, 10)}. YouTube makes the first reports within a day or two; press Update then.`
+        : "YouTube's Reach report has no days in this period yet.");
+    } else if (reach.days < DAYS) {
+      notes.push(`Impressions and CTR cover ${reach.days} of the ${DAYS} days so far (YouTube adds one report a day).`);
+    }
+    if (reach_status.waiting) notes.push(`${reach_status.waiting} more daily Reach reports are still to load; press Update again.`);
   } catch (e) {
-    console.error("yt analytics: per-video impressions refused:", e.message);
-    notes.push(`YouTube didn't return impressions and CTR per video (${e.message}).`);
+    console.error("yt reach:", e.message);
+    notes.push(e instanceof ReachOff
+      ? "Impressions and CTR need the YouTube Reporting API switched on in Google Cloud (APIs & Services → Library → YouTube Reporting API → Enable), in the project that holds the dashboard's Google sign-in. Then press Update."
+      : `YouTube's Reach report didn't load (${e.message}).`);
   }
-  try { [reachTotal] = await report(token, { ...range, metrics: REACH }); }
-  catch (e) {
-    console.error("yt analytics: channel impressions refused:", e.message);
-    notes.push(`YouTube didn't return the channel's impressions and CTR (${e.message}).`);
-  }
-  const reachBy = Object.fromEntries(reachRows.map(r => [r.video, r]));
   const num = v => (v === undefined || v === null ? null : Number(v));
-  const pick = r => ({
+  const pick = (r, x) => ({
     views: num(r.views), minutes_watched: num(r.estimatedMinutesWatched), avg_view_duration_s: num(r.averageViewDuration),
-    avg_view_pct: num(r.averageViewPercentage), impressions: num(r.videoThumbnailImpressions),
-    // the API returns the click rate as a percentage already (e.g. 4.2 = 4.2%)
-    ctr_pct: num(r.videoThumbnailImpressionsClickRate)
+    avg_view_pct: num(r.averageViewPercentage), impressions: x?.impressions ?? null, ctr_pct: x?.ctr_pct ?? null
   });
-  const ids = [...new Set([...rows.map(r => r.video), ...reachRows.map(r => r.video)])];
-  return { period: range, days: DAYS, notes, channel: total ? pick({ ...total, ...(reachTotal || {}) }) : null,
-    videos: Object.fromEntries(ids.map(id => [id, pick({ ...(rows.find(r => r.video === id) || {}), ...(reachBy[id] || {}) })])) };
+  const ids = [...new Set([...rows.map(r => r.video), ...Object.keys(reach.videos)])];
+  return { period: range, days: DAYS, notes, reach_days: reach.days, reach_last_day: reach.last_day || null,
+    channel: total ? pick(total, reach.channel) : null,
+    videos: Object.fromEntries(ids.map(id => [id, pick(rows.find(r => r.video === id) || {}, reach.videos[id])])) };
 }
 
 /** What the My videos tab gets: whether this channel is connected, and its numbers if so. */
