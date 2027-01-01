@@ -113,15 +113,23 @@ async function fetchStats(channelId) {
   const end = new Date(Date.now() - 2 * 864e5), start = new Date(end.getTime() - (DAYS - 1) * 864e5);  // YouTube data lags ~2 days
   const range = { startDate: ymd(start), endDate: ymd(end) };
   const notes = [];
-  let rows, total;
+  // Views/watch time and reach (impressions, CTR) are asked for in separate queries: if YouTube refuses the
+  // reach metrics, the rest still shows, and the reason is shown on the page and logged instead of a silent blank.
+  const rows = await report(token, { ...range, dimensions: "video", metrics: BASE, sort: "-views", maxResults: "200" });
+  const [total] = await report(token, { ...range, metrics: BASE });
+  let reachRows = [], reachTotal = null;
   try {
-    rows = await report(token, { ...range, dimensions: "video", metrics: `${BASE},${REACH}`, sort: "-views", maxResults: "200" });
+    reachRows = await report(token, { ...range, dimensions: "video", metrics: REACH, sort: "-videoThumbnailImpressions", maxResults: "200" });
   } catch (e) {
-    notes.push(`Impressions and CTR per video weren't available from YouTube (${e.message}).`);
-    rows = await report(token, { ...range, dimensions: "video", metrics: BASE, sort: "-views", maxResults: "200" });
+    console.error("yt analytics: per-video impressions refused:", e.message);
+    notes.push(`YouTube didn't return impressions and CTR per video (${e.message}).`);
   }
-  try { [total] = await report(token, { ...range, metrics: `${BASE},${REACH}` }); }
-  catch { [total] = await report(token, { ...range, metrics: BASE }); }
+  try { [reachTotal] = await report(token, { ...range, metrics: REACH }); }
+  catch (e) {
+    console.error("yt analytics: channel impressions refused:", e.message);
+    notes.push(`YouTube didn't return the channel's impressions and CTR (${e.message}).`);
+  }
+  const reachBy = Object.fromEntries(reachRows.map(r => [r.video, r]));
   const num = v => (v === undefined || v === null ? null : Number(v));
   const pick = r => ({
     views: num(r.views), minutes_watched: num(r.estimatedMinutesWatched), avg_view_duration_s: num(r.averageViewDuration),
@@ -129,8 +137,9 @@ async function fetchStats(channelId) {
     // the API returns the click rate as a percentage already (e.g. 4.2 = 4.2%)
     ctr_pct: num(r.videoThumbnailImpressionsClickRate)
   });
-  return { period: range, days: DAYS, notes, channel: total ? pick(total) : null,
-    videos: Object.fromEntries(rows.map(r => [r.video, pick(r)])) };
+  const ids = [...new Set([...rows.map(r => r.video), ...reachRows.map(r => r.video)])];
+  return { period: range, days: DAYS, notes, channel: total ? pick({ ...total, ...(reachTotal || {}) }) : null,
+    videos: Object.fromEntries(ids.map(id => [id, pick({ ...(rows.find(r => r.video === id) || {}), ...(reachBy[id] || {}) })])) };
 }
 
 /** What the My videos tab gets: whether this channel is connected, and its numbers if so. */
