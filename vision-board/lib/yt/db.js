@@ -118,6 +118,10 @@ const SCHEMA = [
   `CREATE INDEX IF NOT EXISTS yt_subscribr_jobs_rec ON yt_subscribr_jobs(record_id)`,
   `CREATE TABLE IF NOT EXISTS yt_helper_seen(name TEXT PRIMARY KEY, seen_at TIMESTAMPTZ DEFAULT now())`,
   `ALTER TABLE yt_script_drafts ADD COLUMN IF NOT EXISTS fact_check TEXT`,
+  // Compare v2: expires_at = not picked, removed after this; ysm_fields = the titles, thumbnail etc. YSM made with its script
+  `ALTER TABLE yt_script_drafts ADD COLUMN IF NOT EXISTS expires_at TIMESTAMPTZ, ADD COLUMN IF NOT EXISTS ysm_fields TEXT`,
+  // compare = the run was started from Compare scripts: its script waits there and the card is left alone
+  `ALTER TABLE yt_ysm_runs ADD COLUMN IF NOT EXISTS compare BOOLEAN NOT NULL DEFAULT false`,
   `CREATE TABLE IF NOT EXISTS yt_balances(service TEXT PRIMARY KEY, amount NUMERIC, unit TEXT, note TEXT, source TEXT, recorded_at TIMESTAMPTZ DEFAULT now())`,
 ];
 

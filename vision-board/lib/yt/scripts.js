@@ -1,13 +1,13 @@
-// Script compare (v1, 2026-12-31): every script written for one pipeline card, side by side, so David can keep one.
-// Drafts live in Neon yt_script_drafts. Sources:
-//   current          the card's Script JSON as it is now (YSM writes it; Get scripting runs YSM)
+// Script compare (v2, 2027-01-01): every script written for one pipeline card, side by side, so David can pick one.
+// Drafts live in Neon yt_script_drafts and stay there however often the window is closed. Sources:
+//   current          the card's Script JSON as it is now
+//   ysm              a YSM run started from Compare (lib/yt/ysm.js); its titles, thumbnail etc. wait with it in ysm_fields
 //   content_machine  the PC helper's rewrite ("Content Machine Script")
-//   claude           Claude direct: one Claude API call from this dashboard (needs ANTHROPIC_API_KEY)
-//   subscribr, vidiq, other  pasted in (Subscribr's web app, vidIQ, anything else)
-// "Keep this one" writes the draft to the card's Script JSON, which the render reads. Nothing is deleted:
-// the script it replaces is already a draft, so it can be kept again.
+//   claude           Claude direct: pc-helper on David's PC runs Claude Code on his subscription (no API key)
+//   subscribr        lib/yt/subscribr.js, or pasted; vidiq, other are pasted in
+// Draft states: queued → running → done | failed, and discarded (text removed; the row stays so it isn't picked up again).
+// Nothing reaches the card until "Use this script". The others are then kept 30 days (expires_at) or discarded at once.
 import { createHash } from "node:crypto";
-import Anthropic from "@anthropic-ai/sdk";
 import { q, one } from "./db.js";
 import { channelFor } from "./pipeline.js";
 import { storeFor } from "./store.js";
@@ -18,7 +18,8 @@ export const SOURCES = {
   subscribr: "Subscribr", vidiq: "vidIQ", other: "Other",
 };
 const PASTE = ["subscribr", "vidiq", "ysm", "other"];
-const MODEL = "claude-opus-5-6", IN_PER_M = 4, OUT_PER_M = 20;   // $ per million tokens (Claude Opus 5.6)
+const KEEP_DAYS = 30;            // how long the scripts that weren't picked stay
+const CLAUDE_STALE_MIN = 25;     // a Claude run claimed this long ago with no answer is marked failed
 
 const err = (status, message) => Object.assign(new Error(message), { status });
 const hash = t => createHash("sha256").update(String(t).replace(/\s+/g, " ").trim()).digest("hex").slice(0, 32);
@@ -41,43 +42,48 @@ export async function addDraft(wsId, rec, source, text, extra = {}) {
   text = String(text || "").trim();
   if (!text) return null;
   const h = hash(text);
-  const dup = await one(`SELECT id FROM yt_script_drafts WHERE record_id=$1 AND text_hash=$2`, [rec, h]);
-  if (dup) return dup.id;
-  const r = await one(`INSERT INTO yt_script_drafts(workspace_id, record_id, source, status, script, script_json, text_hash, words, cost_usd, cost_note, model, fact_check)
-      VALUES($1,$2,$3,'done',$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id`,
+  const dup = await one(`SELECT id, status FROM yt_script_drafts WHERE record_id=$1 AND text_hash=$2 ORDER BY (status='done') DESC LIMIT 1`, [rec, h]);
+  if (dup && dup.status === "done") return dup.id;
+  if (dup && source === "content_machine") return null;   // discarded before: still on the card's record, but don't bring it back
+  const r = await one(`INSERT INTO yt_script_drafts(workspace_id, record_id, source, status, script, script_json, text_hash, words, cost_usd, cost_note, model, fact_check, ysm_fields)
+      VALUES($1,$2,$3,'done',$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING id`,
     [wsId, rec, source, text.slice(0, 200000), extra.script_json || null, h, words(text), extra.cost_usd ?? null, extra.cost_note || null, extra.model || null,
-     extra.fact_check ? JSON.stringify(extra.fact_check) : null]);
+     extra.fact_check ? JSON.stringify(extra.fact_check) : null, extra.ysm_fields ? JSON.stringify(extra.ysm_fields) : null]);
   return r.id;
 }
 
-function generators(f) {
-  const claudeOn = !!process.env.ANTHROPIC_API_KEY;
-  return [
-    { id: "ysm", name: "YSM", how: "run", available: true,
-      cost: "Runs on your PC helper on your Claude subscription, plus a few vidIQ credits for title scoring",
-      note: "Same as Get scripting. When it finishes, its script shows here as \"On the card now\"." },
-    { id: "claude", name: "Claude direct", how: "run", available: claudeOn,
-      why: claudeOn ? null : "Needs ANTHROPIC_API_KEY in Vercel (a Claude Console API key, billed per use)",
-      cost: `About $0.10 to $0.30 per script on ${MODEL} ($${IN_PER_M} in / $${OUT_PER_M} out per million tokens). The real cost is shown on the draft.` },
-    { id: "subscribr", name: "Subscribr", how: "subscribr", available: true,
-      cost: "Uses your Subscribr credits. You see the exact cost and say yes before any are spent.",
-      note: "Runs in a browser on your PC (subscribr_helper.py), signed in to Subscribr by you. Then Claude fact-checks it. You can also paste one." },
-    { id: "vidiq", name: "vidIQ", how: "paste", available: true, cost: "Uses vidIQ credits in its own app",
-      note: "vidIQ has no script API the dashboard can call. Paste a script written in vidIQ." },
-    { id: "other", name: "Other", how: "paste", available: true, cost: "", note: "Any other script: paste it in." },
-  ];
+/** A YSM run started from Compare: its script waits as a draft, with the other fields it made. */
+export async function addYsmDraft(wsId, rec, fields) {
+  const { "Script JSON": sj, ...others } = fields;
+  return addDraft(wsId, rec, "ysm", jsonText(sj), { script_json: sj, ysm_fields: others, cost_note: "On your Claude subscription, plus vidIQ credits" });
 }
+
+const GENERATORS = [
+  { id: "ysm", name: "YSM", how: "run", cost: "Your Claude subscription and a few vidIQ credits. About 10 minutes, on your server.",
+    note: "Also makes titles and a thumbnail. They wait with the script." },
+  { id: "claude", name: "Claude direct", how: "run", cost: "Your Claude subscription, no extra charge. 1 to 5 minutes, on your PC." },
+  { id: "subscribr", name: "Subscribr", how: "run", cost: "Subscribr credits. You see the cost and say yes before any are spent. On your PC." },
+  { id: "vidiq", name: "vidIQ", how: "paste", cost: "Write it in vidIQ, then paste it here." },
+  { id: "other", name: "Other", how: "paste", cost: "Any other script: paste it in." },
+];
+
+/** Drafts past their 30 days lose their text. The row stays, marked discarded. */
+const clearOld = () => q(`UPDATE yt_script_drafts SET status='discarded', script=NULL, script_json=NULL, ysm_fields=NULL, fact_check=NULL, expires_at=NULL, updated_at=now()
+  WHERE expires_at < now()`);
 
 /** Everything the compare screen needs. Picks up the card's current script and the content machine rewrite first. */
 export async function scriptsFor(ws, rec) {
+  await clearOld();
+  await failStaleClaude();
   const { f } = await card(ws, rec);
   const cur = jsonText(f["Script JSON"]);
   if (cur) await addDraft(ws.id, rec, "current", cur, { script_json: f["Script JSON"] });
   if (f["Content Machine Script"]) await addDraft(ws.id, rec, "content_machine", f["Content Machine Script"]);
   const curHash = cur ? hash(cur) : null;
-  const rows = await q(`SELECT id, source, status, script, words, cost_usd, cost_note, model, error, text_hash, kept_at, created_at, fact_check
-    FROM yt_script_drafts WHERE record_id=$1 ORDER BY created_at`, [rec]);
+  const rows = await q(`SELECT id, source, status, script, words, cost_usd, cost_note, model, error, text_hash, kept_at, created_at, expires_at, fact_check, ysm_fields
+    FROM yt_script_drafts WHERE record_id=$1 AND status<>'discarded' ORDER BY created_at, id`, [rec]);
   const { subscribrStatus } = await import("./subscribr.js");
+  const { ysmFor } = await import("./ysm.js");
   return {
     card: { id: rec, title: f["Video Title"] || "(untitled)", stage: f.Stage || "", notes: f["Topic Notes"] || "" },
     drafts: rows.map(d => {
@@ -85,11 +91,13 @@ export async function scriptsFor(ws, rec) {
       return { id: d.id, source: d.source, label: SOURCES[d.source] || d.source, status: d.status, script: d.script || "",
         words: d.words, minutes: est.minutes ?? null, render_cost: est.cost ?? null,
         cost_usd: d.cost_usd != null ? +d.cost_usd : null, cost_note: d.cost_note, model: d.model, error: d.error,
-        on_card: !!curHash && d.text_hash === curHash, kept_at: d.kept_at, created_at: d.created_at,
+        on_card: !!curHash && d.text_hash === curHash, kept_at: d.kept_at, created_at: d.created_at, expires_at: d.expires_at,
+        ysm_title: d.ysm_fields ? JSON.parse(d.ysm_fields)["Video Title"] || null : null,
         fact_check: d.fact_check ? JSON.parse(d.fact_check) : null };
     }),
-    generators: generators(f),
+    generators: GENERATORS,
     subscribr: await subscribrStatus(rec),
+    ysm: await ysmFor(rec),
   };
 }
 
@@ -124,41 +132,64 @@ export function brief(ws, f) {
   return parts.filter(([, v]) => v && String(v).trim()).map(([k, v]) => `${k}: ${String(v).trim().slice(0, 6000)}`).join("\n\n");
 }
 
-/** Claude direct: one streamed Messages call. The draft row exists from the start, so a failure is shown, not lost. */
-export async function claudeScript(ws, rec) {
-  if (!process.env.ANTHROPIC_API_KEY) throw err(400, "Claude direct needs ANTHROPIC_API_KEY in Vercel");
-  const { f } = await card(ws, rec);
-  const busy = await one(`SELECT id FROM yt_script_drafts WHERE record_id=$1 AND source='claude' AND status='running' AND created_at > now() - interval '6 minutes'`, [rec]);
-  if (busy) throw err(409, "Claude is already writing a script for this card");
-  const row = await one(`INSERT INTO yt_script_drafts(workspace_id, record_id, source, status, model) VALUES($1,$2,'claude','running',$3) RETURNING id`, [ws.id, rec, MODEL]);
+const failStaleClaude = () => q(`UPDATE yt_script_drafts SET status='failed', error='The helper on your PC stopped answering. Run it again.', updated_at=now()
+  WHERE source='claude' AND status='running' AND updated_at < now() - ($1 || ' minutes')::interval`, [String(CLAUDE_STALE_MIN)]);
+
+/** Claude direct: queue it for the helper on David's PC, which runs Claude Code on his subscription. */
+export async function queueClaude(ws, rec) {
+  await card(ws, rec);
+  await failStaleClaude();
+  const busy = await one(`SELECT id FROM yt_script_drafts WHERE record_id=$1 AND source='claude' AND status IN ('queued','running')`, [rec]);
+  if (busy) return { ok: true, existing: true, id: busy.id };
+  const r = await one(`INSERT INTO yt_script_drafts(workspace_id, record_id, source, status) VALUES($1,$2,'claude','queued') RETURNING id`, [ws.id, rec]);
+  return { ok: true, id: r.id };
+}
+
+/** The helper's side: claim the oldest queued Claude script, with everything needed to write it. */
+export async function nextClaude() {
+  await failStaleClaude();
+  const d = await one(`UPDATE yt_script_drafts SET status='running', updated_at=now()
+      WHERE id = (SELECT id FROM yt_script_drafts WHERE source='claude' AND status='queued' ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED) RETURNING id, workspace_id, record_id`);
+  if (!d) return { job: null };
   try {
-    const client = new Anthropic();
-    const stream = client.beta.messages.stream({
-      model: MODEL, max_tokens: 16000,
-      betas: ["server-side-fallback-2026-07-01"], fallbacks: "default",
-      thinking: { type: "adaptive" }, output_config: { effort: "medium" },
-      system: SYSTEM,
-      messages: [{ role: "user", content: `Write the script for this video.\n\n${brief(ws, f)}` }],
-    });
-    const msg = await stream.finalMessage();
-    if (msg.stop_reason === "refusal") throw new Error("Claude declined to write this one");
-    const text = msg.content.filter(b => b.type === "text").map(b => b.text).join("\n").trim();
-    if (!text) throw new Error(`Claude returned no script (stopped: ${msg.stop_reason})`);
-    const u = msg.usage || {};
-    const cost = ((u.input_tokens || 0) + (u.cache_creation_input_tokens || 0) * 1.25 + (u.cache_read_input_tokens || 0) * 0.1) * IN_PER_M / 1e6
-      + (u.output_tokens || 0) * OUT_PER_M / 1e6;
-    const h = hash(text);
-    await q(`UPDATE yt_script_drafts SET status='done', script=$1, text_hash=$2, words=$3, cost_usd=$4, cost_note=$5, model=$6, updated_at=now() WHERE id=$7`,
-      [text, h, words(text), Math.round(cost * 10000) / 10000, `${u.input_tokens || 0} in / ${u.output_tokens || 0} out tokens${msg.stop_reason === "max_tokens" ? " · hit the length limit" : ""}`, msg.model || MODEL, row.id]);
-    return { ok: true, id: row.id };
+    const ws = await one(`SELECT * FROM yt_workspaces WHERE id=$1`, [d.workspace_id]);
+    const { f } = await card(ws, d.record_id);
+    return { job: { id: d.id, title: f["Video Title"] || "(untitled)", system: SYSTEM, prompt: `Write the script for this video.\n\n${brief(ws, f)}` } };
   } catch (e) {
-    await q(`UPDATE yt_script_drafts SET status='failed', error=$1, updated_at=now() WHERE id=$2`, [String(e.message || e).slice(0, 500), row.id]);
-    throw err(502, `Claude direct failed: ${e.message || e}`);
+    await q(`UPDATE yt_script_drafts SET status='failed', error=$1, updated_at=now() WHERE id=$2`, [String(e.message || e).slice(0, 500), d.id]);
+    return { job: null };
   }
 }
 
-/** Keep one: it becomes the card's Script JSON. A draft that came from the card keeps its original JSON exactly. */
-export async function keepScript(ws, rec, draftId) {
+/** {script, model} or {error} from the helper. A repeat, or a run already cancelled, is ignored. */
+export async function claudeResult(id, b) {
+  const d = await one(`SELECT * FROM yt_script_drafts WHERE id=$1 AND source='claude'`, [id]);
+  if (!d) throw err(404, "Claude run not found");
+  const late = d.status === "failed" && /stopped answering/.test(d.error || "") && b.script;   // finished after all: keep the work
+  if (d.status !== "running" && !late) return { ok: true, ignored: `run is ${d.status}` };
+  const text = String(b.script || "").trim();
+  const problem = b.error ? String(b.error) : words(text) < 200 ? `Claude returned only ${words(text)} words, not a whole script` : null;
+  if (problem) await q(`UPDATE yt_script_drafts SET status='failed', error=$1, updated_at=now() WHERE id=$2`, [problem.slice(0, 500), id]);
+  else await q(`UPDATE yt_script_drafts SET status='done', script=$1, text_hash=$2, words=$3, cost_usd=NULL, cost_note='On your Claude subscription', model=$4, error=NULL, updated_at=now() WHERE id=$5`,
+    [text.slice(0, 200000), hash(text), words(text), b.model ? String(b.model).slice(0, 80) : null, id]);
+  return { ok: true };
+}
+
+/** Remove one draft from Compare: a finished, failed or still waiting one. Never the script on the card. */
+export async function discardDraft(ws, rec, id) {
+  const d = await one(`SELECT * FROM yt_script_drafts WHERE id=$1 AND record_id=$2 AND workspace_id=$3`, [id, rec, ws.id]);
+  if (!d) throw err(404, "Draft not found");
+  if (d.status === "running") throw err(409, "Claude is writing this one. Discard it when it's finished.");
+  const cur = jsonText((await card(ws, rec)).f["Script JSON"]);
+  if (d.status === "done" && cur && d.text_hash === hash(cur)) throw err(409, "This script is on the card. Use another one first.");
+  await q(`UPDATE yt_script_drafts SET status='discarded', script=NULL, script_json=NULL, ysm_fields=NULL, fact_check=NULL, expires_at=NULL, updated_at=now() WHERE id=$1`, [id]);
+  return { ok: true };
+}
+
+/** Use this script: it becomes the card's Script JSON. A draft that came from the card or YSM keeps its JSON exactly.
+ *  others: "keep" (30 days, the default) or "discard" (now). ysm_extras: also use the titles and thumbnail a YSM draft made;
+ *  always so when the YSM script itself is picked. */
+export async function keepScript(ws, rec, draftId, { others = "keep", ysm_extras = false } = {}) {
   const d = await one(`SELECT * FROM yt_script_drafts WHERE id=$1 AND record_id=$2`, [draftId, rec]);
   if (!d || d.status !== "done") throw err(404, "Draft not found");
   const { store, f } = await card(ws, rec);
@@ -167,10 +198,31 @@ export async function keepScript(ws, rec, draftId) {
   const sj = d.script_json || JSON.stringify({ segments: paras(d.script).map(p => ({ script: p })) });
   const est = countClips(sj);
   if (est.error) throw err(400, `This script can't be rendered: ${est.error}`);
-  const fields = { "Script JSON": sj };
+  const ysm = d.ysm_fields ? d : ysm_extras ? await one(`SELECT ysm_fields FROM yt_script_drafts WHERE record_id=$1 AND status='done' AND ysm_fields IS NOT NULL ORDER BY id DESC LIMIT 1`, [rec]) : null;
+  const fields = { ...(ysm ? JSON.parse(ysm.ysm_fields) : {}), "Script JSON": sj };
   if (store.kind === "supabase") fields["Script Source"] = SOURCES[d.source] || d.source;   // research_extra; Airtable has no such field
   if (!["Scripting", "Start Production", "Production", "Creation In Progress", "Render Failed", "Editing", "Done", "Live", "Tracking"].includes(f.Stage)) fields.Stage = "Scripting";
   await store.patch(rec, fields);
-  await q(`UPDATE yt_script_drafts SET kept_at=now() WHERE id=$1`, [draftId]);
+  await q(`UPDATE yt_script_drafts SET kept_at=now(), expires_at=NULL WHERE id=$1`, [draftId]);
+  if (others === "discard") await q(`UPDATE yt_script_drafts SET status='discarded', script=NULL, script_json=NULL, ysm_fields=NULL, fact_check=NULL, expires_at=NULL, updated_at=now()
+      WHERE record_id=$1 AND id<>$2 AND status IN ('done','failed')`, [rec, draftId]);
+  else await q(`UPDATE yt_script_drafts SET expires_at=COALESCE(expires_at, now() + interval '${KEEP_DAYS} days') WHERE record_id=$1 AND id<>$2 AND status IN ('done','failed')`, [rec, draftId]);
   return { ok: true, clips: est.clips, minutes: est.minutes, render_cost: est.cost };
+}
+
+/** For the board: per card, how many scripts wait for a choice and how many are being written. */
+export async function compareSummary(wsId) {
+  const rows = await q(`WITH picked AS (SELECT record_id, MAX(kept_at) AS at FROM yt_script_drafts WHERE workspace_id=$1 GROUP BY record_id)
+    SELECT d.record_id, COUNT(*) FILTER (WHERE d.status='done' AND d.expires_at IS NULL)::int AS ready,
+      COUNT(*) FILTER (WHERE d.status='done' AND d.expires_at IS NULL AND d.source NOT IN ('current','content_machine') AND (p.at IS NULL OR d.updated_at > p.at))::int AS fresh,
+      COUNT(*) FILTER (WHERE d.status IN ('queued','running'))::int AS writing
+    FROM yt_script_drafts d JOIN picked p ON p.record_id=d.record_id WHERE d.workspace_id=$1 GROUP BY d.record_id`, [wsId]);
+  const jobs = await q(`SELECT record_id, state FROM yt_subscribr_jobs WHERE workspace_id=$1 AND state IN ('quote','quoting','quoted','approved','writing')`, [wsId]);
+  const out = new Map(rows.map(x => [x.record_id, { ready: x.fresh ? x.ready : 0, writing: x.writing, ask: false }]));
+  for (const j of jobs) {
+    const c = out.get(j.record_id) || { ready: 0, writing: 0, ask: false };
+    if (j.state === "quoted") c.ask = true; else c.writing++;
+    out.set(j.record_id, c);
+  }
+  return out;
 }

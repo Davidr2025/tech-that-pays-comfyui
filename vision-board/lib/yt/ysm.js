@@ -20,19 +20,22 @@ const MAX_STAGES = 40;
 
 const pub = r => r && ({ id: r.id, workspace_id: r.workspace_id, topic: r.topic, source_rec: r.source_rec, status: r.status,
   stages: r.stages || [], record_id: r.record_id, title: r.title, error: r.error,
-  requested_at: r.requested_at, claimed_at: r.claimed_at, finished_at: r.finished_at });
+  compare: !!r.compare, requested_at: r.requested_at, claimed_at: r.claimed_at, finished_at: r.finished_at });
 
-/** Queue a run. `topic` empty = YSM finds the best opportunity. `source_rec` = the Ideas record to fill in. */
-export async function queueYsm(ws, { topic = "", source_rec = null } = {}) {
+/** `compare`: the script waits in Compare scripts as a draft; the card is only changed when David picks it.
+ *  Queue a run. `topic` empty = YSM finds the best opportunity. `source_rec` = the Ideas record to fill in. */
+export async function queueYsm(ws, { topic = "", source_rec = null, compare = false } = {}) {
   topic = String(topic || "").trim().slice(0, 1500);
   if (source_rec && !isRecordId(source_rec)) return { error: "Bad record id", status: 400 };
   if (source_rec && !topic) return { error: "Script it needs the idea's title", status: 400 };
+  if (compare && !source_rec) return { error: "Compare needs a card", status: 400 };
+  if (compare && (await storeFor(channelFor(ws).table)).kind !== "supabase") return { error: "YSM can only wait in Compare when the videos are in Supabase", status: 400 };
   if (source_rec) {
     const open = await one(`SELECT * FROM yt_ysm_runs WHERE source_rec=$1 AND status IN ('queued','working')`, [source_rec]);
     if (open) return { existing: true, run: pub(open) };
   }
-  const r = await one(`INSERT INTO yt_ysm_runs(workspace_id, topic, source_rec) VALUES($1,$2,$3) RETURNING *`,
-    [ws.id, topic || null, source_rec]);
+  const r = await one(`INSERT INTO yt_ysm_runs(workspace_id, topic, source_rec, compare) VALUES($1,$2,$3,$4) RETURNING *`,
+    [ws.id, topic || null, source_rec, !!compare]);
   return { ok: true, run: pub(r) };
 }
 
@@ -42,6 +45,9 @@ export async function listYsm(wsId) {
       AND (status IN ('queued','working') OR finished_at > now() - interval '3 days') ORDER BY id DESC LIMIT 12`, [wsId]);
   return rows.map(pub);
 }
+
+/** The latest YSM run on one card, for Compare scripts. */
+export const ysmFor = async rec => pub(await one(`SELECT * FROM yt_ysm_runs WHERE source_rec=$1 ORDER BY id DESC LIMIT 1`, [rec]));
 
 export async function cancelYsm(id) {
   const r = await one(`UPDATE yt_ysm_runs SET status='failed', error='Cancelled', finished_at=now()
@@ -92,6 +98,11 @@ async function saveYsm(run, given) {
   const est = countClips(fields["Script JSON"]);
   if (est.error) return { error: `YSM's script can't be used (${est.error}), so nothing was saved` };
   const ws = await one(`SELECT id, name, niche FROM yt_workspaces WHERE id=$1`, [run.workspace_id]);
+  if (run.compare) {
+    const { addYsmDraft } = await import("./scripts.js");
+    await addYsmDraft(ws.id, run.source_rec, fields);
+    return { id: run.source_rec, title: fields["Video Title"] };
+  }
   const store = await storeFor(channelFor(ws).table);
   Object.assign(fields, { Stage: "Scripting", Approved: false });
   const rec = run.source_rec ? await store.patch(run.source_rec, fields)

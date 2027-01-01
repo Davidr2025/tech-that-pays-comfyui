@@ -20,7 +20,7 @@ const HELPER_ONLINE_S = 120;          // the helper asks for work every 30 s
 const QUOTE_STALE_MIN = 15;           // a quote claimed this long ago with no answer is handed out again (quoting spends nothing)
 const WRITE_STALE_MIN = 60;           // a write this old with no answer is marked failed, never retried (it may have spent credits)
 
-async function helperSeen() {
+export async function helperSeen() {
   const r = await one(`SELECT seen_at FROM yt_helper_seen WHERE name='subscribr'`);
   const seen = r?.seen_at ? new Date(r.seen_at) : null;
   return { seen_at: seen, online: !!seen && Date.now() - seen < HELPER_ONLINE_S * 1000 };
@@ -72,9 +72,11 @@ export async function cancelSubscribr(ws, id) {
 }
 
 // ------------------------------------------------------------------ the helper's side (Bearer CONTENT_MACHINE_TOKEN)
+/** The helper says it is there. It asks for Subscribr and Claude work separately, so one long job doesn't hide it. */
+export const markSeen = () => q(`INSERT INTO yt_helper_seen(name, seen_at) VALUES('subscribr', now()) ON CONFLICT(name) DO UPDATE SET seen_at=now()`);
 /** Next thing to do: a quote (also one whose earlier claim went quiet) or an approved write. Also the helper's heartbeat. */
 export async function nextSubscribr() {
-  await q(`INSERT INTO yt_helper_seen(name, seen_at) VALUES('subscribr', now()) ON CONFLICT(name) DO UPDATE SET seen_at=now()`);
+  await markSeen();
   const j = await one(`UPDATE yt_subscribr_jobs SET state = CASE WHEN state IN ('quote','quoting') THEN 'quoting' ELSE 'writing' END,
         claimed_at=now(), updated_at=now()
       WHERE id = (SELECT id FROM yt_subscribr_jobs

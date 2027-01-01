@@ -1,19 +1,27 @@
-# Subscribr helper (David's PC)
+# Script helper (David's PC)
 
-Makes the **Write with Subscribr** button on the dashboard's Compare scripts screen work. Subscribr has no API on
-David's plan, so this program runs a browser on his PC:
+Writes scripts for the dashboard's **Compare scripts** screen, for the two writers that need David's own PC:
 
-- Chrome, with a profile folder of its own, signed in to Subscribr **once, by David himself**. Nothing stores,
+- **Claude direct:** Claude Code writes the script on his Claude subscription (no API key, no tools).
+- **Subscribr:** it has no API on David's plan, so this program runs a browser:
+
+  - Chrome, with a profile folder of its own, signed in to Subscribr **once, by David himself**. Nothing stores,
   types or reads his password; only that browser profile keeps the login, as any browser does.
-- Claude Code (`claude -p`, on David's Claude subscription) drives that browser through the Playwright MCP server,
+  - Claude Code (`claude -p`, on David's Claude subscription) drives that browser through the Playwright MCP server,
   so a change to Subscribr's page layout doesn't break a fixed list of clicks.
 
 This is separate from the Content Machine helper on the VPS (YSM, renders, thumbnails). A VPS has no screen to sign
 in on, so the Subscribr part runs here.
 
-## How a run goes
+## When it runs
 
-1. David presses **Write with Subscribr** on a card. The dashboard queues a job (Neon `yt_subscribr_jobs`).
+Only when it's needed. Asking for a script on the dashboard opens the link `lsfg-script-helper:start`; Windows starts the helper with
+no window, and it closes itself after 30 minutes with nothing to do. It can't be started from a phone or another PC: the job waits
+until **Start it** is pressed on this PC. Log: `logs/helper.log`. `logs/` also keeps a copy of each script it wrote.
+
+## How a Subscribr run goes
+
+1. David ticks **Subscribr** in Compare scripts. The dashboard queues a job (Neon `yt_subscribr_jobs`).
 2. **Cost check:** the helper opens Subscribr, reads the credit balance and the cost of a script, and spends nothing.
 3. The dashboard shows "This uses about N credits (you have M)". Nothing happens until David presses **Spend N credits**.
 4. **Write:** the helper writes the script in Subscribr, copies it back, then runs a separate Claude fact-check
@@ -31,7 +39,8 @@ for an hour it is marked failed and never re-run on its own, because credits may
    the content machine uses. It is never committed (`.gitignore`).
 4. Double-click `signin-subscribr.bat` (or run `python subscribr_helper.py signin`). Sign in to Subscribr in the
    Chrome window that opens, check you can see your projects, then close that window.
-5. Double-click `start-subscribr-helper.bat` and leave the window open. `python subscribr_helper.py check` tests the setup.
+5. Double-click `install-auto-start.bat`, so the dashboard can start the helper (`python subscribr_helper.py uninstall` undoes it).
+   To run it by hand instead, double-click `start-subscribr-helper.bat` and leave the window open. `python subscribr_helper.py check` tests the setup.
 
 ## Dashboard routes (bearer `CONTENT_MACHINE_TOKEN`)
 
@@ -40,3 +49,5 @@ for an hour it is marked failed and never re-run on its own, because credits may
 - `POST /api/yt?r=/subscribr/<id>/result`:
   quote `{signed_in, balance, cost, note}`; write `{signed_in, script, credits_used, balance, project_url, fact_check}`;
   `{signed_in: false}` at a login page; `{error, credits_used?}` on failure.
+- `GET /api/yt?r=/claude-scripts/next`: `{job: {id, title, system, prompt}}` or `{job: null}`;
+  `POST /api/yt?r=/claude-scripts/<id>/result`: `{script, model}` or `{error}`.

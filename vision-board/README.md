@@ -51,18 +51,22 @@ A Kanban of every video record for both channels, one column per stage. Click a 
 - **Data:** Supabase tables `tech_that_pays_videos` and `limitless_mortgages_videos`, through `api/videos.js` (signed-in cookie only).
 - **Multi-view:** both render dialogs (Render tab, Start Production) have a Multi-view on/off switch. The choice is saved
   on the record in the Supabase column `multiview` (boolean, default false) and on `yt_render_jobs.multiview`; the render reads the record.
-- **Compare scripts** (Production cards, `lib/yt/scripts.js`, Neon `yt_script_drafts`): every script written for one card,
-  side by side, with words, length, render cost and writing cost. Picks up the card's current Script JSON ("On the card now",
-  which YSM writes) and the content machine rewrite by itself. Claude direct makes one Claude API call (`claude-opus-5-6`,
-  needs `ANTHROPIC_API_KEY`; real cost from token usage is saved on the draft; its prompt forbids invented stats and asks for
-  [ADD REAL STAT] placeholders). vidIQ and anything else are pasted in. "Keep this one" writes the draft to Script JSON
-  (paragraphs become segments) and keeps the old one as a draft.
+- **Compare scripts** (Production cards, `lib/yt/scripts.js`, Neon `yt_script_drafts`; v2 2027-01-01): tick YSM, Claude direct
+  and/or Subscribr and they write at the same time; vidIQ and others are pasted in. Up to 4 scripts side by side. Drafts are kept
+  however often the window closes, and the card's button says "N scripts ready, pick one". **Nothing reaches the card until
+  "Use this script"**, which writes Script JSON (paragraphs become segments) and keeps the other drafts 30 days (`expires_at`) or
+  discards them at once. A discarded or expired draft loses its text; its row stays so the content machine rewrite isn't re-added.
+  - YSM started here has `yt_ysm_runs.compare = true`: the script waits as a draft, its titles and thumbnail in `ysm_fields`, and go
+    on the card when it is picked (or with another script, if David ticks that). **Get scripting** still writes straight to the card.
+  - Claude direct runs in `pc-helper` on David's PC on his Claude subscription, no API key: queued → running → done/failed through
+    `GET /claude-scripts/next` and `POST /claude-scripts/<id>/result`. Quiet for 25 min = failed; a late script is still saved.
 - **Write with Subscribr** (`lib/yt/subscribr.js`, Neon `yt_subscribr_jobs`, `yt_helper_seen`): Subscribr has no API on
   David's plan, so `pc-helper/subscribr_helper.py` on his PC (repo root, not deployed) runs it in a Chrome profile he signed
   in to himself, driven by Claude Code through Playwright MCP. Two steps: `quote` (balance + cost, nothing spent) →
   David presses "Spend N credits" → `write` (script copied back, then a Claude fact-check stored on the draft as
   `fact_check`). States: quote, quoting, quoted, approved, writing, done, signin, failed, cancelled. A quiet quote is
-  handed out again after 15 min; a quiet write fails after 60 min and is never retried. Setup: `pc-helper/README.md`.
+  handed out again after 15 min; a quiet write fails after 60 min and is never retried. The page starts the helper by opening
+  `lsfg-script-helper:start` (a link type registered on his PC); it closes itself after 30 idle minutes. Setup: `pc-helper/README.md`.
 - **Tool balances** (sidebar, `lib/yt/balances.js`, `GET /balances`): read live each time the page opens or ↻ is pressed.
   Kie (`KIE_API_KEY`), RunPod (`RUNPOD_API_KEY`, GraphQL `myself.clientBalance`) and Fish Audio (`FISH_AUDIO_API_KEY`,
   `/wallet/self/api-credit`) are live when their key is set in Vercel, otherwise "unavailable" with the reason. vidIQ and

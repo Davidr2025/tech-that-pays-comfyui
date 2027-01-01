@@ -12,8 +12,8 @@ import { queueYsm, listYsm, cancelYsm, nextYsm, ysmProgress, ysmDone } from "../
 import * as rnd from "../lib/yt/render.js";
 import * as thm from "../lib/yt/thumbs.js";
 import { balances, recordBalance } from "../lib/yt/balances.js";
-import { scriptsFor, pasteScript, claudeScript, keepScript } from "../lib/yt/scripts.js";
-import { startSubscribr, approveSubscribr, cancelSubscribr, nextSubscribr, subscribrResult } from "../lib/yt/subscribr.js";
+import { scriptsFor, pasteScript, queueClaude, nextClaude, claudeResult, discardDraft, keepScript, compareSummary } from "../lib/yt/scripts.js";
+import { startSubscribr, approveSubscribr, cancelSubscribr, nextSubscribr, subscribrResult, markSeen } from "../lib/yt/subscribr.js";
 import { channelAnalytics, disconnect as ytDisconnect } from "../lib/yt/analytics.js";
 import { feedDay, feedStatus, requestBreakdowns, nextRequest, saveBreakdown, finishRequest } from "../lib/yt/feed.js";
 import { compute, topicTable, videoStats, myVideos, titleDiff, scriptStats, shingleSimilarity, diagnose, growthFraction } from "../lib/yt/engine.js";
@@ -34,7 +34,9 @@ const TOKEN_ROUTES = [/^GET \/production(\/\d+)?$/, /^POST \/production\/\d+\/sc
   // Tool balances: an agent with the vidIQ or Subscribr connector can record what it sees
   /^POST \/balances\/(vidiq|subscribr)$/,
   // Subscribr scripts: subscribr_helper.py on David's PC, in a browser he signed in to himself
-  /^GET \/subscribr\/next$/, /^POST \/subscribr\/\d+\/result$/];
+  /^GET \/subscribr\/next$/, /^POST \/subscribr\/\d+\/result$/,
+  // Claude direct: the same helper, on David's Claude subscription
+  /^GET \/claude-scripts\/next$/, /^POST \/claude-scripts\/\d+\/result$/];
 
 class HttpError extends Error { constructor(status, msg) { super(msg); this.status = status; } }
 const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json" } });
@@ -496,7 +498,8 @@ async function boardList(id) {
     it.video = s ? { id: s.id, title: s.title, thumb: s.thumb, channel: s.channel, views: s.views, multiplier: s.multiplier, url: s.url } : null;
   }
   const on = new Set((await q(`SELECT pipeline_id FROM yt_machine WHERE workspace_id=$1 AND "on"`, [id])).map(r => r.pipeline_id));
-  for (const it of board.items) it.machine = on.has(it.id);
+  const cmp = await compareSummary(id);
+  for (const it of board.items) { it.machine = on.has(it.id); it.compare = cmp.get(it.id) || null; }
   return { ...board, ysm: runs, pc_online: st.pc_online, legacy: legacy.n };
 }
 
@@ -600,8 +603,11 @@ const ROUTES = [
   // Script compare (lib/yt/scripts.js)
   ["GET", /^\/workspaces\/(\d+)\/scripts\/(rec[A-Za-z0-9]{14}|[0-9a-f-]{36})$/, async m => scriptsFor(await wsOr404(N(m[1])), m[2])],
   ["POST", /^\/workspaces\/(\d+)\/scripts\/(rec[A-Za-z0-9]{14}|[0-9a-f-]{36})\/paste$/, async (m, p, b) => stErr(() => wsOr404(N(m[1])).then(w => pasteScript(w, m[2], b)))],
-  ["POST", /^\/workspaces\/(\d+)\/scripts\/(rec[A-Za-z0-9]{14}|[0-9a-f-]{36})\/claude$/, async m => stErr(() => wsOr404(N(m[1])).then(w => claudeScript(w, m[2])))],
-  ["POST", /^\/workspaces\/(\d+)\/scripts\/(rec[A-Za-z0-9]{14}|[0-9a-f-]{36})\/keep\/(\d+)$/, async m => stErr(() => wsOr404(N(m[1])).then(w => keepScript(w, m[2], N(m[3]))))],
+  ["POST", /^\/workspaces\/(\d+)\/scripts\/(rec[A-Za-z0-9]{14}|[0-9a-f-]{36})\/claude$/, async m => stErr(() => wsOr404(N(m[1])).then(w => queueClaude(w, m[2])))],
+  ["POST", /^\/workspaces\/(\d+)\/scripts\/(rec[A-Za-z0-9]{14}|[0-9a-f-]{36})\/discard\/(\d+)$/, async m => stErr(() => wsOr404(N(m[1])).then(w => discardDraft(w, m[2], N(m[3]))))],
+  ["GET", /^\/claude-scripts\/next$/, async () => { await markSeen(); return nextClaude(); }],
+  ["POST", /^\/claude-scripts\/(\d+)\/result$/, async (m, p, b) => stErr(() => claudeResult(N(m[1]), b))],
+  ["POST", /^\/workspaces\/(\d+)\/scripts\/(rec[A-Za-z0-9]{14}|[0-9a-f-]{36})\/keep\/(\d+)$/, async (m, p, b) => stErr(() => wsOr404(N(m[1])).then(w => keepScript(w, m[2], N(m[3]), b)))],
   ["POST", /^\/workspaces\/(\d+)\/scripts\/(rec[A-Za-z0-9]{14}|[0-9a-f-]{36})\/subscribr$/, async m => stErr(() => wsOr404(N(m[1])).then(w => startSubscribr(w, m[2])))],
   ["POST", /^\/workspaces\/(\d+)\/subscribr\/(\d+)\/approve$/, async m => stErr(() => wsOr404(N(m[1])).then(w => approveSubscribr(w, N(m[2]))))],
   ["POST", /^\/workspaces\/(\d+)\/subscribr\/(\d+)\/cancel$/, async m => stErr(() => wsOr404(N(m[1])).then(w => cancelSubscribr(w, N(m[2]))))],

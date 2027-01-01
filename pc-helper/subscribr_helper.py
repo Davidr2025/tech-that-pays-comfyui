@@ -1,32 +1,36 @@
 #!/usr/bin/env python3
-"""Subscribr helper for the CEO dashboard's "Write with Subscribr" button (v1, 2027-01-01).
+"""Script helper for the CEO dashboard's Compare scripts screen (v2, 2027-01-01). Runs on David's PC.
 
-Runs on David's PC. Subscribr has no API on his plan, so a browser does the work:
-  * Chrome with its own profile folder, which David signs in to Subscribr once, himself (`signin`).
-    No password is stored, typed or read by this program. Only the browser keeps the login, as any browser does.
-  * Claude Code (`claude -p`, on David's Claude subscription) drives that browser through the Playwright MCP
-    server, so a change in Subscribr's page layout doesn't break a fixed list of clicks.
+  * Write with Subscribr: Subscribr has no API on his plan, so a browser does the work. Chrome with its own profile
+    folder, which David signs in to once, himself (`signin`), driven by Claude Code through the Playwright MCP server.
+    No password is stored, typed or read by this program. Two steps, so no credits are spent without his yes:
+      quote  open Subscribr, read the credit balance and what the script will cost, spend nothing
+      write  only after David pressed "Spend N credits" on the dashboard: write it, copy it back, then fact-check it
+  * Claude direct: Claude Code writes the script on his Claude subscription. No API key, no tools.
 
-Each dashboard job has two steps, so no credits are spent without David's yes:
-  quote  open Subscribr, read the credit balance and what the script will cost, spend nothing
-  write  only after David pressed "Spend N credits" on the dashboard: write it, copy it back, then fact-check it
+Nothing runs while it isn't needed. `install` registers a link type (lsfg-script-helper:) with Windows; the dashboard opens
+that link when David asks for a script, Windows starts `start` (no window), and it closes itself after 30 quiet minutes.
+Anything a link adds after the colon is ignored: it can only start this program, which only takes work from the dashboard.
 
 Usage (from this folder):
-  python subscribr_helper.py signin   # opens Chrome with the helper's profile; sign in to Subscribr, then close the window
-  python subscribr_helper.py run      # checks the dashboard every 30 s; leave it running
-  python subscribr_helper.py check    # one look at the dashboard and the tools, then exits
+  python subscribr_helper.py signin     # opens Chrome with the helper's profile; sign in to Subscribr, then close the window
+  python subscribr_helper.py install    # let the dashboard start the helper (once); `uninstall` undoes it
+  python subscribr_helper.py run        # start it by hand in this window; it stays until you close it
+  python subscribr_helper.py check      # one look at the dashboard and the tools, then exits
 
 Needs: Python 3.9+, Google Chrome, Node.js (for npx), Claude Code signed in (`claude` on PATH).
 The dashboard token: the same CONTENT_MACHINE_TOKEN the content machine uses, either as an environment variable
-or in the file token.txt next to this script (never commit that file; .gitignore covers it).
+or in the file token.txt next to this script (never commit that file; .gitignore covers it). Log: logs/helper.log
 """
 import json
 import os
 import re
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -36,14 +40,36 @@ HERE = Path(__file__).resolve().parent
 DASHBOARD = os.environ.get("DASHBOARD_URL", "https://ceo-dashboard-ls.vercel.app").rstrip("/")
 PROFILE = Path(os.environ.get("SUBSCRIBR_PROFILE", Path.home() / ".subscribr-helper" / "chrome-profile"))
 SUBSCRIBR_URL = "https://subscribr.ai"
-POLL_S = 30
+POLL_S = 15
+IDLE_EXIT_S = 30 * 60      # `start` closes itself after this long with nothing to do
+PORT = 47613               # on this PC only: makes sure one helper runs, and a second start keeps it awake
+SCHEME = "lsfg-script-helper"
+CLAUDE_MODEL = os.environ.get("SCRIPT_MODEL", "opus")
+CLAUDE_TIMEOUT_S = 20 * 60
+NO_WINDOW = 0x08000000 if os.name == "nt" else 0
+LOGS = HERE / "logs"
 QUOTE_TIMEOUT_S = 10 * 60
 WRITE_TIMEOUT_S = 45 * 60
 FACTCHECK_TIMEOUT_S = 10 * 60
 
 
+_log_lock = threading.Lock()
+
+
 def log(*a):
-    print(time.strftime("%H:%M:%S"), *a, flush=True)
+    line = " ".join([time.strftime("%Y-%m-%d %H:%M:%S"), *map(str, a)])
+    with _log_lock:
+        if sys.stdout:             # None when started without a window
+            print(line, flush=True)
+        try:
+            LOGS.mkdir(exist_ok=True)
+            f = LOGS / "helper.log"
+            if f.exists() and f.stat().st_size > 1_000_000:
+                f.replace(LOGS / "helper.old.log")
+            with open(f, "a", encoding="utf-8") as h:
+                h.write(line + "\n")
+        except OSError:
+            pass
 
 
 def token():
@@ -111,6 +137,11 @@ RULES = """Rules, no exceptions:
 - End your answer with exactly one JSON object on its own, and nothing after it."""
 
 
+def claude_env():
+    """Without API keys or another Claude session's settings, so Claude Code always uses David's own subscription."""
+    return {k: v for k, v in os.environ.items() if not k.upper().startswith(("ANTHROPIC_", "CLAUDE_CODE_", "CLAUDECODE"))}
+
+
 def run_claude(prompt, browser, timeout):
     """claude -p with (optionally) the Playwright MCP browser on the helper's profile. Returns the last JSON object."""
     # The prompt goes in on stdin, never on the command line (Windows .cmd quoting).
@@ -125,7 +156,7 @@ def run_claude(prompt, browser, timeout):
         args += ["--mcp-config", cfg_path, "--strict-mcp-config", "--allowedTools", "mcp__playwright"]
     try:
         p = subprocess.run(args, input=prompt, capture_output=True, text=True, timeout=timeout,
-                           encoding="utf-8", errors="replace")
+                           encoding="utf-8", errors="replace", env=claude_env(), creationflags=NO_WINDOW)
     finally:
         if cfg_path:
             os.unlink(cfg_path)
@@ -233,37 +264,187 @@ Answer with only: {{"summary": "<one line>", "issues": [{{"claim": "<short quote
         return None
 
 
-# ------------------------------------------------------------------ loop
+# ------------------------------------------------------------------ Claude direct
+def write_script(job):
+    """One script from Claude Code on David's subscription: no tools, no connectors, just the text."""
+    fd, sys_path = tempfile.mkstemp(suffix=".txt")
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        f.write(job["system"])
+    args = [claude_bin(), "-p", "--output-format", "json", "--model", CLAUDE_MODEL, "--tools", "", "--strict-mcp-config",
+            "--setting-sources", "", "--no-session-persistence", "--system-prompt-file", sys_path]
+    try:
+        p = subprocess.run(args, input=job["prompt"], capture_output=True, text=True, timeout=CLAUDE_TIMEOUT_S, encoding="utf-8",
+                           errors="replace", env=claude_env(), cwd=tempfile.gettempdir(), creationflags=NO_WINDOW)
+    finally:
+        os.unlink(sys_path)
+    try:
+        out = json.loads(p.stdout)
+    except ValueError:
+        raise RuntimeError(f"Claude Code stopped ({p.returncode}): {(p.stderr or p.stdout)[-300:]}") from None
+    if p.returncode != 0 or out.get("is_error"):
+        raise RuntimeError(f"Claude Code: {str(out.get('result') or p.stderr)[:300]}")
+    used = out.get("modelUsage") or {}
+    model = max(used, key=lambda m: (used[m] or {}).get("outputTokens", 0)) if used else CLAUDE_MODEL
+    return {"script": str(out.get("result") or "").strip(), "model": model}
+
+
+# ------------------------------------------------------------------ jobs
+def send_result(route, res, name):
+    """Hand a result in. A copy is kept first: a finished script must not be lost to a dropped connection."""
+    if res.get("script"):
+        LOGS.mkdir(exist_ok=True)
+        (LOGS / f"{name}.json").write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
+    for wait in (5, 20, 60, 0):
+        try:
+            return api("POST", route, res)
+        except Exception as e:
+            log(f"{name}: couldn't send the result:", e)
+            if not wait:
+                raise
+            time.sleep(wait)
+
+
 def handle(job):
     step = job["step"]
-    log(f"job {job['id']}: {step} · {job.get('title')}")
+    log(f"Subscribr job {job['id']}: {step} · {job.get('title')}")
     try:
         res = do_quote(job) if step == "quote" else do_write(job)
     except subprocess.TimeoutExpired:
         res = {"error": f"The {step} step took too long and was stopped" + (
             ". Check Subscribr before running again: credits may have been used." if step == "write" else ".")}
-    except Exception as e:
+    except (Exception, SystemExit) as e:
         res = {"error": f"{step} failed: {e}"[:500]}
     if step == "quote" and res.get("signed_in") and res.get("cost") is None and not res.get("error"):
         res["error"] = "Couldn't read the script cost in Subscribr, so nothing was started. " + (res.get("note") or "")
-    api("POST", f"/subscribr/{job['id']}/result", res)
-    log(f"job {job['id']}: sent", "(sign-in needed)" if res.get("signed_in") is False else res.get("error") or "ok")
+    send_result(f"/subscribr/{job['id']}/result", res, f"subscribr-{job['id']}")
+    log(f"Subscribr job {job['id']}: sent", "(sign-in needed)" if res.get("signed_in") is False else res.get("error") or "ok")
+
+
+def handle_claude(job):
+    log(f"Claude script {job['id']} · {job.get('title')}")
+    try:
+        res = write_script(job)
+    except subprocess.TimeoutExpired:
+        res = {"error": f"Claude took longer than {CLAUDE_TIMEOUT_S // 60} minutes and was stopped"}
+    except (Exception, SystemExit) as e:
+        res = {"error": str(e)[:500]}
+    send_result(f"/claude-scripts/{job['id']}/result", res, f"claude-{job['id']}")
+    log(f"Claude script {job['id']}: sent", res.get("error") or f"ok ({len(res['script'].split())} words, {res['model']})")
+
+
+# ------------------------------------------------------------------ loop
+class Activity:
+    """When something last happened, and how many jobs are going: decides when a hidden helper closes."""
+    def __init__(self):
+        self.lock, self.last, self.busy = threading.Lock(), time.time(), 0
+
+    def touch(self):
+        with self.lock:
+            self.last = time.time()
+
+    def working(self, on):
+        with self.lock:
+            self.busy += 1 if on else -1
+            self.last = time.time()
+
+    def idle_for(self):
+        with self.lock:
+            return 0 if self.busy else time.time() - self.last
+
+
+def worker(route, do, act):
+    """Ask for one kind of work, do it, ask again. Subscribr and Claude each have one, so they run side by side."""
+    while True:
+        try:
+            job = api("GET", route).get("job")
+            if job:
+                act.working(True)
+                try:
+                    do(job)
+                finally:
+                    act.working(False)
+                continue
+        except Exception as e:
+            log(f"{route}: dashboard check failed:", e)
+        time.sleep(POLL_S)
+
+
+def claim_port():
+    """The lock that keeps it to one helper. None = one is running already (and has just been told to stay awake)."""
+    srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    if os.name == "nt":
+        srv.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+    try:
+        srv.bind(("127.0.0.1", PORT))
+        srv.listen(5)
+        return srv
+    except OSError:
+        srv.close()
+    try:
+        socket.create_connection(("127.0.0.1", PORT), timeout=3).close()
+    except OSError:
+        pass
+    return None
+
+
+def serve(hidden):
+    srv = claim_port()
+    if not srv:
+        log("The helper is already running.")
+        return
+    token()
+    claude_bin()
+    act = Activity()
+
+    def listen():
+        while True:
+            srv.accept()[0].close()
+            act.touch()
+    threading.Thread(target=listen, daemon=True).start()
+    log(f"Script helper v2 running for {DASHBOARD}." + (f" Closes after {IDLE_EXIT_S // 60} quiet minutes." if hidden else " Ctrl+C to stop."))
+    threading.Thread(target=worker, args=("/subscribr/next", handle, act), daemon=True).start()
+    threading.Thread(target=worker, args=("/claude-scripts/next", handle_claude, act), daemon=True).start()
+    while not (hidden and act.idle_for() > IDLE_EXIT_S):
+        time.sleep(2)
+    log("Nothing to do, closing.")
 
 
 def run():
-    if not PROFILE.exists():
-        sys.exit("Sign in first: python subscribr_helper.py signin")
-    claude_bin()
-    log(f"Subscribr helper running. Checking {DASHBOARD} every {POLL_S} s. Ctrl+C to stop.")
-    while True:
+    serve(hidden=False)
+
+
+def start():
+    try:
+        serve(hidden=True)
+    except SystemExit as e:     # no window to show it in
+        log("Couldn't start:", e)
+        raise
+
+
+# ------------------------------------------------------------------ let the dashboard start it (Windows link type)
+def install():
+    import winreg
+    pyw = Path(sys.executable).with_name("pythonw.exe")
+    if not pyw.exists():
+        sys.exit(f"Couldn't find {pyw}")
+    command = f'"{pyw}" "{HERE / Path(__file__).name}" start'      # no %1: what follows the colon is never passed on
+    key = rf"Software\Classes\{SCHEME}"
+    with winreg.CreateKey(winreg.HKEY_CURRENT_USER, key) as k:
+        winreg.SetValueEx(k, "", 0, winreg.REG_SZ, "URL:Script helper for the CEO dashboard")
+        winreg.SetValueEx(k, "URL Protocol", 0, winreg.REG_SZ, "")
+    with winreg.CreateKey(winreg.HKEY_CURRENT_USER, key + r"\shell\open\command") as k:
+        winreg.SetValueEx(k, "", 0, winreg.REG_SZ, command)
+    log("Installed: the dashboard can start the helper now.")
+
+
+def uninstall():
+    import winreg
+    for sub in (r"\shell\open\command", r"\shell\open", r"\shell", ""):
         try:
-            job = api("GET", "/subscribr/next").get("job")
-            if job:
-                handle(job)
-                continue
-        except Exception as e:
-            log("dashboard check failed:", e)
-        time.sleep(POLL_S)
+            winreg.DeleteKey(winreg.HKEY_CURRENT_USER, rf"Software\Classes\{SCHEME}" + sub)
+        except FileNotFoundError:
+            pass
+    log("Removed: the dashboard can't start the helper any more.")
 
 
 def check():
@@ -280,4 +461,4 @@ def check():
 
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "run"
-    {"signin": signin, "run": run, "check": check}.get(cmd, lambda: sys.exit(__doc__))()
+    {"signin": signin, "run": run, "start": start, "install": install, "uninstall": uninstall, "check": check}.get(cmd, lambda: sys.exit(__doc__))()
