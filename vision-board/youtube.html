@@ -1157,12 +1157,17 @@ async function compareScripts(rec, keepOpen) {
       ${g.how === 'run' ? (g.id === 'ysm'
         ? (run ? `<span class="stat">YSM is running on this card</span>` : `<button class="btn small" onclick="scriptIt('${rec}')">${ic('file')}Run YSM…</button>`)
         : `<button class="btn small" ${g.available ? '' : 'disabled'} onclick="cmpClaude('${rec}', this)">${ic('file')}Write with Claude</button>`)
+        : g.how === 'subscribr' ? sbxBox(rec, d.subscribr)
         : `<button class="btn small" onclick="cmpPaste('${rec}', '${g.id}')">${ic('edit')}Paste a script</button>`}</div>`).join('');
+  clearTimeout(st.sbxPoll);
+  if (d.subscribr?.job && ['quote', 'quoting', 'approved', 'writing'].includes(d.subscribr.job.state))
+    st.sbxPoll = setTimeout(() => { if (st.cmp?.rec === rec && document.getElementById('modal').classList.contains('on')) compareScripts(rec, true); }, 10000);
   const done = d.drafts.filter(x => x.status === 'done'), other = d.drafts.filter(x => x.status !== 'done');
   const cols = done.map(x => `<div class="cmp-col ${x.on_card ? 'kept' : ''}">
       <div class="hd"><b>${esc(x.label)}</b>${x.on_card ? ' <span class="stat">· on the card</span>' : ''}
         <div class="m">${fmt(x.words)} words${x.minutes ? ` · about ${x.minutes} min` : ''}${x.render_cost != null ? ` · render about $${x.render_cost.toFixed(2)}` : ''}
         <br>${x.cost_usd != null ? `Writing cost $${x.cost_usd.toFixed(2)}` : 'Writing cost not tracked'}${x.cost_note ? ` · ${esc(x.cost_note)}` : ''}${x.model ? ` · ${esc(x.model)}` : ''} · ${ago(x.created_at)}</div></div>
+      ${x.fact_check ? fcBox(x.fact_check) : (x.source === 'subscribr' ? '<div class="note" style="margin:4px 0">Not fact-checked.</div>' : '')}
       <div class="tx">${esc(x.script)}</div>
       <div class="ft2"><button class="btn small" onclick="navigator.clipboard.writeText(st.cmp.d.drafts.find(y=>y.id===${x.id}).script).then(()=>toast('Copied'))">${ic('copy')}Copy</button><span style="flex:1"></span>
         ${x.on_card ? '<span class="note">The render uses this one</span>' : `<button class="btn small primary" onclick="cmpKeep('${rec}', ${x.id})">Keep this one</button>`}</div></div>`).join('');
@@ -1171,6 +1176,41 @@ async function compareScripts(rec, keepOpen) {
     ${other.map(x => `<div class="note" style="margin-bottom:6px">${esc(x.label)}: ${x.status === 'running' ? '<span class="spin" style="display:inline-block;vertical-align:middle"></span> writing…' : `<span class="stat">failed</span> ${esc(x.error || '')}`} · ${ago(x.created_at)}</div>`).join('')}
     ${cols ? `<div class="cmp-cols">${cols}</div>` : '<div class="empty" style="padding:24px"><div>No scripts for this card yet. Run one above or paste one in.</div></div>'}
     <div class="ft"><span class="note">"Keep this one" puts it on the card for the render. Nothing is deleted: the script it replaces stays here.</span><span class="sp"></span><button class="btn" onclick="closeAll()">Close</button></div>`;
+}
+// Subscribr (lib/yt/subscribr.js): subscribr_helper.py on David's PC runs it in a browser he signed in to. Cost first, then his yes.
+function sbxBox(rec, sx) {
+  const j = sx?.job, on = sx?.helper?.online, n = v => v == null ? '?' : fmt(v);
+  const paste = `<button class="btn small" onclick="cmpPaste('${rec}', 'subscribr')">${ic('edit')}Paste a script</button>`;
+  const off = on ? '' : `<div class="note" style="margin-top:4px"><span class="stat">The Subscribr helper on your PC is offline.</span> Start it on your PC (double-click <b>start-subscribr-helper</b>); the job waits until it does.</div>`;
+  const spin = t => `<div class="note"><span class="spin" style="display:inline-block;vertical-align:middle"></span> ${t}</div>`;
+  const cancel = `<button class="btn small" onclick="sbxAct(${j?.id}, 'cancel', '${rec}')">Cancel</button>`;
+  // While the helper is busy on a job it doesn't check in, so "offline" is only shown for a job it hasn't picked up yet.
+  if (j && ['quote', 'quoting'].includes(j.state)) return spin(j.state === 'quote' ? 'Waiting for the helper to check the cost…' : 'Checking the cost in Subscribr (nothing is spent)…') + (j.state === 'quote' ? off : '') + cancel;
+  if (j && j.state === 'quoted') return `<div class="note"><b>This uses about ${n(j.quote_credits)} Subscribr credits</b>${j.balance_credits != null ? ` (you have ${n(j.balance_credits)})` : ''}.${j.quote_note ? `<br>${esc(j.quote_note)}` : ''}</div>
+      <button class="btn small primary" onclick="sbxAct(${j.id}, 'approve', '${rec}')">Spend ${n(j.quote_credits)} credits and write it</button> ${cancel}`;
+  if (j && ['approved', 'writing'].includes(j.state)) return spin(j.state === 'approved' ? 'Approved. Waiting for the helper…' : 'Subscribr is writing (about 5–10 min), then Claude fact-checks it…') + (j.state === 'approved' ? off : '');
+  const last = !j ? '' : j.state === 'signin' ? `<div class="note"><span class="stat">Subscribr wants you to sign in again.</span> On your PC, double-click <b>signin-subscribr</b>, sign in, close that window, then press Write with Subscribr again. Nothing was spent.</div>`
+    : j.state === 'failed' ? `<div class="note"><span class="stat">Last run failed:</span> ${esc(j.error || '')}${j.credits_used != null ? ` (${n(j.credits_used)} credits used)` : ''}${j.project_url ? ` · <a href="${esc(j.project_url)}" target="_blank" rel="noopener">open in Subscribr</a>` : ''}</div>`
+    : j.state === 'done' && j.project_url ? `<div class="note">Last run: <a href="${esc(j.project_url)}" target="_blank" rel="noopener">open in Subscribr</a></div>` : '';
+  return `${last}<button class="btn small" onclick="sbxStart('${rec}', this)">${ic('file')}Write with Subscribr</button> ${paste}${j ? '' : off}`;
+}
+async function sbxStart(rec, btn) {
+  btn.disabled = true;
+  try { const r = await api(`/workspaces/${st.wsId}/scripts/${rec}/subscribr`, { method: 'POST' });
+    toast(r.helper?.online ? 'Checking the cost in Subscribr. Nothing is spent until you say yes.' : 'Queued. It starts when the Subscribr helper on your PC is running.', 7000); }
+  catch (e) { toast(e.message, 7000); }
+  compareScripts(rec, true);
+}
+async function sbxAct(id, act, rec) {
+  try { await api(`/workspaces/${st.wsId}/subscribr/${id}/${act}`, { method: 'POST' }); toast(act === 'approve' ? 'Approved. Subscribr starts writing within a minute.' : 'Cancelled', 6000); }
+  catch (e) { toast(e.message, 7000); }
+  compareScripts(rec, true);
+}
+function fcBox(fc) {
+  const iss = Array.isArray(fc.issues) ? fc.issues : [];
+  return `<div class="note" style="margin:4px 0;padding:6px 8px;border:1px solid var(--line,#ddd);border-radius:6px">
+    <b>Fact-check:</b> ${iss.length ? `${iss.length} thing${iss.length > 1 ? 's' : ''} to check` : 'nothing flagged'}${fc.summary ? `. ${esc(fc.summary)}` : ''}
+    ${iss.length ? `<ul style="margin:4px 0 0 16px;padding:0">${iss.slice(0, 20).map(i => `<li>${esc(i.claim || '')}${i.problem ? ` <span class="stat">${esc(i.problem)}</span>` : ''}</li>`).join('')}</ul>` : ''}</div>`;
 }
 async function cmpClaude(rec, btn) {
   const g = st.cmp.d.generators.find(x => x.id === 'claude');

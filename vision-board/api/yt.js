@@ -13,6 +13,7 @@ import * as rnd from "../lib/yt/render.js";
 import * as thm from "../lib/yt/thumbs.js";
 import { balances, recordBalance } from "../lib/yt/balances.js";
 import { scriptsFor, pasteScript, claudeScript, keepScript } from "../lib/yt/scripts.js";
+import { startSubscribr, approveSubscribr, cancelSubscribr, nextSubscribr, subscribrResult } from "../lib/yt/subscribr.js";
 import { channelAnalytics, disconnect as ytDisconnect } from "../lib/yt/analytics.js";
 import { feedDay, feedStatus, requestBreakdowns, nextRequest, saveBreakdown, finishRequest } from "../lib/yt/feed.js";
 import { compute, topicTable, videoStats, myVideos, titleDiff, scriptStats, shingleSimilarity, diagnose, growthFraction } from "../lib/yt/engine.js";
@@ -31,7 +32,9 @@ const TOKEN_ROUTES = [/^GET \/production(\/\d+)?$/, /^POST \/production\/\d+\/sc
   // Thumbnails tab: the VPS helper makes final thumbnails with kie.ai
   /^GET \/thumbs\/next$/, /^POST \/thumbs\/jobs\/\d+\/done$/,
   // Tool balances: an agent with the vidIQ or Subscribr connector can record what it sees
-  /^POST \/balances\/(vidiq|subscribr)$/];
+  /^POST \/balances\/(vidiq|subscribr)$/,
+  // Subscribr scripts: subscribr_helper.py on David's PC, in a browser he signed in to himself
+  /^GET \/subscribr\/next$/, /^POST \/subscribr\/\d+\/result$/];
 
 class HttpError extends Error { constructor(status, msg) { super(msg); this.status = status; } }
 const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json" } });
@@ -599,6 +602,11 @@ const ROUTES = [
   ["POST", /^\/workspaces\/(\d+)\/scripts\/(rec[A-Za-z0-9]{14}|[0-9a-f-]{36})\/paste$/, async (m, p, b) => stErr(() => wsOr404(N(m[1])).then(w => pasteScript(w, m[2], b)))],
   ["POST", /^\/workspaces\/(\d+)\/scripts\/(rec[A-Za-z0-9]{14}|[0-9a-f-]{36})\/claude$/, async m => stErr(() => wsOr404(N(m[1])).then(w => claudeScript(w, m[2])))],
   ["POST", /^\/workspaces\/(\d+)\/scripts\/(rec[A-Za-z0-9]{14}|[0-9a-f-]{36})\/keep\/(\d+)$/, async m => stErr(() => wsOr404(N(m[1])).then(w => keepScript(w, m[2], N(m[3]))))],
+  ["POST", /^\/workspaces\/(\d+)\/scripts\/(rec[A-Za-z0-9]{14}|[0-9a-f-]{36})\/subscribr$/, async m => stErr(() => wsOr404(N(m[1])).then(w => startSubscribr(w, m[2])))],
+  ["POST", /^\/workspaces\/(\d+)\/subscribr\/(\d+)\/approve$/, async m => stErr(() => wsOr404(N(m[1])).then(w => approveSubscribr(w, N(m[2]))))],
+  ["POST", /^\/workspaces\/(\d+)\/subscribr\/(\d+)\/cancel$/, async m => stErr(() => wsOr404(N(m[1])).then(w => cancelSubscribr(w, N(m[2]))))],
+  ["GET", /^\/subscribr\/next$/, () => nextSubscribr()],
+  ["POST", /^\/subscribr\/(\d+)\/result$/, async (m, p, b) => stErr(() => subscribrResult(N(m[1]), b))],
   ["POST", /^\/balances\/(\w+)$/, async (m, p, b) => {
     try { return await recordBalance(m[1], b, b.source === "agent" ? "agent" : "manual"); }
     catch (e) { if (e.status) throw new HttpError(e.status, e.message); throw e; }

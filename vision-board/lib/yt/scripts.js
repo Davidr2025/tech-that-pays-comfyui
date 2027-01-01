@@ -31,21 +31,22 @@ function jsonText(sj) {
   catch { return ""; }
 }
 
-async function card(ws, rec) {
+export async function card(ws, rec) {
   const store = await storeFor(channelFor(ws).table);
   const r = await store.get(rec);
   return { store, r, f: r.fields || {} };
 }
 
-async function addDraft(wsId, rec, source, text, extra = {}) {
+export async function addDraft(wsId, rec, source, text, extra = {}) {
   text = String(text || "").trim();
   if (!text) return null;
   const h = hash(text);
   const dup = await one(`SELECT id FROM yt_script_drafts WHERE record_id=$1 AND text_hash=$2`, [rec, h]);
   if (dup) return dup.id;
-  const r = await one(`INSERT INTO yt_script_drafts(workspace_id, record_id, source, status, script, script_json, text_hash, words, cost_usd, cost_note, model)
-      VALUES($1,$2,$3,'done',$4,$5,$6,$7,$8,$9,$10) RETURNING id`,
-    [wsId, rec, source, text.slice(0, 200000), extra.script_json || null, h, words(text), extra.cost_usd ?? null, extra.cost_note || null, extra.model || null]);
+  const r = await one(`INSERT INTO yt_script_drafts(workspace_id, record_id, source, status, script, script_json, text_hash, words, cost_usd, cost_note, model, fact_check)
+      VALUES($1,$2,$3,'done',$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id`,
+    [wsId, rec, source, text.slice(0, 200000), extra.script_json || null, h, words(text), extra.cost_usd ?? null, extra.cost_note || null, extra.model || null,
+     extra.fact_check ? JSON.stringify(extra.fact_check) : null]);
   return r.id;
 }
 
@@ -58,9 +59,9 @@ function generators(f) {
     { id: "claude", name: "Claude direct", how: "run", available: claudeOn,
       why: claudeOn ? null : "Needs ANTHROPIC_API_KEY in Vercel (a Claude Console API key, billed per use)",
       cost: `About $0.10 to $0.30 per script on ${MODEL} ($${IN_PER_M} in / $${OUT_PER_M} out per million tokens). The real cost is shown on the draft.` },
-    { id: "subscribr", name: "Subscribr", how: "paste", available: true,
-      cost: "Uses Subscribr credits in its own app",
-      note: process.env.SUBSCRIBR_API_KEY ? "API token is set; the automatic run isn't built yet" : "Paste a script from the Subscribr app. An automatic run needs a Subscribr API token (SUBSCRIBR_API_KEY in Vercel)." },
+    { id: "subscribr", name: "Subscribr", how: "subscribr", available: true,
+      cost: "Uses your Subscribr credits. You see the exact cost and say yes before any are spent.",
+      note: "Runs in a browser on your PC (subscribr_helper.py), signed in to Subscribr by you. Then Claude fact-checks it. You can also paste one." },
     { id: "vidiq", name: "vidIQ", how: "paste", available: true, cost: "Uses vidIQ credits in its own app",
       note: "vidIQ has no script API the dashboard can call. Paste a script written in vidIQ." },
     { id: "other", name: "Other", how: "paste", available: true, cost: "", note: "Any other script: paste it in." },
@@ -74,8 +75,9 @@ export async function scriptsFor(ws, rec) {
   if (cur) await addDraft(ws.id, rec, "current", cur, { script_json: f["Script JSON"] });
   if (f["Content Machine Script"]) await addDraft(ws.id, rec, "content_machine", f["Content Machine Script"]);
   const curHash = cur ? hash(cur) : null;
-  const rows = await q(`SELECT id, source, status, script, words, cost_usd, cost_note, model, error, text_hash, kept_at, created_at
+  const rows = await q(`SELECT id, source, status, script, words, cost_usd, cost_note, model, error, text_hash, kept_at, created_at, fact_check
     FROM yt_script_drafts WHERE record_id=$1 ORDER BY created_at`, [rec]);
+  const { subscribrStatus } = await import("./subscribr.js");
   return {
     card: { id: rec, title: f["Video Title"] || "(untitled)", stage: f.Stage || "", notes: f["Topic Notes"] || "" },
     drafts: rows.map(d => {
@@ -83,9 +85,11 @@ export async function scriptsFor(ws, rec) {
       return { id: d.id, source: d.source, label: SOURCES[d.source] || d.source, status: d.status, script: d.script || "",
         words: d.words, minutes: est.minutes ?? null, render_cost: est.cost ?? null,
         cost_usd: d.cost_usd != null ? +d.cost_usd : null, cost_note: d.cost_note, model: d.model, error: d.error,
-        on_card: !!curHash && d.text_hash === curHash, kept_at: d.kept_at, created_at: d.created_at };
+        on_card: !!curHash && d.text_hash === curHash, kept_at: d.kept_at, created_at: d.created_at,
+        fact_check: d.fact_check ? JSON.parse(d.fact_check) : null };
     }),
     generators: generators(f),
+    subscribr: await subscribrStatus(rec),
   };
 }
 
@@ -114,7 +118,7 @@ Facts rule, no exceptions: never invent statistics, percentages, dollar figures,
 If a number would help, write [ADD REAL STAT: what to look up] instead. Plain claims that need no number are fine.
 Voice: conversational, direct, short sentences mixed with the odd longer one. No "hey guys", no "welcome back".`;
 
-function brief(ws, f) {
+export function brief(ws, f) {
   const parts = [["Channel", `${ws.name}${ws.niche ? `: ${ws.niche}` : ""}`], ["Title", f["Video Title"]], ["Topic notes", f["Topic Notes"]],
     ["Angle", f["Differentiation Angle"]], ["Keywords", f.Keywords], ["Inspired by", f["Outlier Reference"]]];
   return parts.filter(([, v]) => v && String(v).trim()).map(([k, v]) => `${k}: ${String(v).trim().slice(0, 6000)}`).join("\n\n");

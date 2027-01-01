@@ -104,6 +104,14 @@ const SCHEMA = [
      status TEXT NOT NULL DEFAULT 'done', script TEXT, script_json TEXT, text_hash TEXT, words INT, cost_usd NUMERIC, cost_note TEXT, model TEXT,
      error TEXT, kept_at TIMESTAMPTZ, created_at TIMESTAMPTZ DEFAULT now(), updated_at TIMESTAMPTZ DEFAULT now())`,
   `CREATE INDEX IF NOT EXISTS yt_script_drafts_rec ON yt_script_drafts(record_id)`,
+  // Subscribr script runs (lib/yt/subscribr.js): queued from Compare scripts, run by subscribr_helper.py on David's PC
+  `CREATE TABLE IF NOT EXISTS yt_subscribr_jobs(id SERIAL PRIMARY KEY, workspace_id INT NOT NULL, record_id TEXT NOT NULL,
+     state TEXT NOT NULL DEFAULT 'quote', brief TEXT, title TEXT, quote_credits NUMERIC, balance_credits NUMERIC, quote_note TEXT,
+     project_url TEXT, credits_used NUMERIC, draft_id INT, error TEXT, claimed_at TIMESTAMPTZ,
+     created_at TIMESTAMPTZ DEFAULT now(), updated_at TIMESTAMPTZ DEFAULT now())`,
+  `CREATE INDEX IF NOT EXISTS yt_subscribr_jobs_rec ON yt_subscribr_jobs(record_id)`,
+  `CREATE TABLE IF NOT EXISTS yt_helper_seen(name TEXT PRIMARY KEY, seen_at TIMESTAMPTZ DEFAULT now())`,
+  `ALTER TABLE yt_script_drafts ADD COLUMN IF NOT EXISTS fact_check TEXT`,
   `CREATE TABLE IF NOT EXISTS yt_balances(service TEXT PRIMARY KEY, amount NUMERIC, unit TEXT, note TEXT, source TEXT, recorded_at TIMESTAMPTZ DEFAULT now())`,
 ];
 

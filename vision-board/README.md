@@ -55,8 +55,14 @@ A Kanban of every video record for both channels, one column per stage. Click a 
   side by side, with words, length, render cost and writing cost. Picks up the card's current Script JSON ("On the card now",
   which YSM writes) and the content machine rewrite by itself. Claude direct makes one Claude API call (`claude-opus-5-6`,
   needs `ANTHROPIC_API_KEY`; real cost from token usage is saved on the draft; its prompt forbids invented stats and asks for
-  [ADD REAL STAT] placeholders). Subscribr, vidIQ and anything else are pasted in (Subscribr's API needs `SUBSCRIBR_API_KEY`,
-  not built yet). "Keep this one" writes the draft to Script JSON (paragraphs become segments) and keeps the old one as a draft.
+  [ADD REAL STAT] placeholders). vidIQ and anything else are pasted in. "Keep this one" writes the draft to Script JSON
+  (paragraphs become segments) and keeps the old one as a draft.
+- **Write with Subscribr** (`lib/yt/subscribr.js`, Neon `yt_subscribr_jobs`, `yt_helper_seen`): Subscribr has no API on
+  David's plan, so `pc-helper/subscribr_helper.py` on his PC (repo root, not deployed) runs it in a Chrome profile he signed
+  in to himself, driven by Claude Code through Playwright MCP. Two steps: `quote` (balance + cost, nothing spent) →
+  David presses "Spend N credits" → `write` (script copied back, then a Claude fact-check stored on the draft as
+  `fact_check`). States: quote, quoting, quoted, approved, writing, done, signin, failed, cancelled. A quiet quote is
+  handed out again after 15 min; a quiet write fails after 60 min and is never retried. Setup: `pc-helper/README.md`.
 - **Tool balances** (sidebar, `lib/yt/balances.js`, `GET /balances`): read live each time the page opens or ↻ is pressed.
   Kie (`KIE_API_KEY`), RunPod (`RUNPOD_API_KEY`, GraphQL `myself.clientBalance`) and Fish Audio (`FISH_AUDIO_API_KEY`,
   `/wallet/self/api-credit`) are live when their key is set in Vercel, otherwise "unavailable" with the reason. vidIQ and
