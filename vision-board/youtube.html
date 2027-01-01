@@ -742,7 +742,7 @@ function ytaBar(a) {
       <div class="sum"><div class="k">Impressions</div><div class="v">${c.impressions === null || c.impressions === undefined ? '–' : fmt(c.impressions)}</div><div class="x">times your thumbnails were shown</div></div>
       <div class="sum"><div class="k">Click-through rate</div><div class="v">${pct(c.ctr_pct)}</div><div class="x">of impressions became a view</div></div>
       <div class="sum"><div class="k">Avg view duration</div><div class="v">${mmss(c.avg_view_duration_s)}</div><div class="x">${c.avg_view_pct !== null && c.avg_view_pct !== undefined ? pct(c.avg_view_pct) + ' of the video on average' : ''}</div></div>
-      <div class="sum"><div class="k">Watch time</div><div class="v">${c.minutes_watched === null || c.minutes_watched === undefined ? '–' : fmt(Math.round(c.minutes_watched / 60))} h</div><div class="x">${c.views === null || c.views === undefined ? '' : fmt(c.views) + ' views in this period'}</div></div>
+      <div class="sum"><div class="k">Watch time</div><div class="v">${c.minutes_watched === null || c.minutes_watched === undefined ? '–' : c.minutes_watched < 60 ? fmt(Math.round(c.minutes_watched)) + ' min' : fmt(Math.round(c.minutes_watched / 60)) + ' h'}</div><div class="x">${c.views === null || c.views === undefined ? '' : fmt(c.views) + ' views in this period'}</div></div>
     </div>`;
 }
 function ytaStats(id) {
