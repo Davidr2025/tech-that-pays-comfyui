@@ -514,19 +514,25 @@ function renderJob() {
 }
 
 // ------------------------------------------------------------------ tool balances (sidebar)
-const BAL_FMT = b => b.amount == null ? '–' : b.unit === 'usd' ? '$' + (+b.amount).toFixed(2) : Math.round(+b.amount).toLocaleString('en-US');
+const BAL_FMT = b => b.amount == null ? '–' : b.unit === 'usd' ? (+b.amount < 0 ? '-' : '') + '$' + Math.abs(+b.amount).toFixed(2) : Math.round(+b.amount).toLocaleString('en-US');
 async function loadBalances(manual) {
   const el = document.getElementById('bal'); if (!el) return;
   if (manual) el.querySelector('.bhd b')?.replaceChildren('checking…');
   try { st.bal = await api('/balances'); } catch (e) { st.bal = { error: e.message }; }
   renderBalances();
 }
+// RunPod and Fish Audio are read by the helper on David's PC (their keys stay there), so a refresh opens it, then looks again.
+function checkBalances() {
+  const pc = st.bal?.items?.some(b => b.mode === 'pc') && /Windows/.test(navigator.userAgent);
+  if (pc) { startPcHelper(); [6000, 15000].forEach(t => setTimeout(() => loadBalances(), t)); }
+  return loadBalances(true);
+}
 function renderBalances() {
   const el = document.getElementById('bal'); if (!el) return;
   const d = st.bal;
   if (!d) { el.innerHTML = `<div class="bhd"><span>Tool balances</span><b>loading…</b></div>`; return; }
   if (d.error) { el.innerHTML = `<div class="bhd"><span>Tool balances</span><b>error</b></div><div class="bwhy">${esc(d.error)}</div>`; return; }
-  el.innerHTML = `<div class="bhd"><span>Tool balances</span><a href="#" onclick="loadBalances(true);return false" title="Check again">${ic('refresh')}</a></div>`
+  el.innerHTML = `<div class="bhd"><span>Tool balances</span><a href="#" onclick="checkBalances();return false" title="Check again">${ic('refresh')}</a></div>`
     + d.items.map(b => {
       const prev = b.last && b.last.amount != null ? `last seen ${BAL_FMT({ ...b, amount: b.last.amount })}, ${ago(b.last.at)}` : '';
       let val, sub, cls = '';
@@ -534,6 +540,9 @@ function renderBalances() {
       else if (b.mode === 'recorded') {
         val = BAL_FMT(b); cls = 'rec';
         sub = b.amount == null ? 'not recorded yet' : `recorded ${ago(b.at)}${b.source === 'agent' ? ' by an agent' : ''}`;
+      } else if (b.mode === 'pc') {
+        val = BAL_FMT(b); cls = 'rec';
+        sub = b.amount == null ? 'press refresh to read it from your PC' : `${b.note ? `<b>${esc(b.note)}</b> · ` : ''}checked ${ago(b.at)} by your PC`;
       } else { val = 'unavailable'; cls = 'na'; sub = esc(b.why) + (prev ? ' · ' + prev : ''); }
       return `<div class="brow ${cls}" title="${esc(b.used_for || '')}${b.mode === 'recorded' ? ' · ' + esc(b.why) : ''}">
         <span>${esc(b.name)}</span><b>${val}${b.mode === 'recorded' ? ` <a href="#" onclick="balModal('${b.id}');return false" title="Record the current balance">${ic('edit')}</a>` : ''}</b>
@@ -1520,7 +1529,8 @@ function renderModal(rec) {
   const draw = () => {
     const o = d.outfits.find(x => x.id === pick);
     m.innerHTML = `<h3>Approve &amp; render</h3><div class="note" style="margin:-8px 0 10px">${esc(v.title)}</div>
-      <div class="fld"><label>Outfit</label><div class="ogrid">${d.outfits.map(x => outfitCard(x, { pick: true, on: x.id === pick })).join('')}</div></div>
+      <div class="fld"><label>Outfit</label><div class="ogrid">${d.outfits.map(x => outfitCard(x, { pick: true, on: x.id === pick })).join('')}</div>
+        <button class="btn" style="margin-top:8px" onclick="outfitMakeModal()">${ic('shirt')}New outfit</button></div>
       ${o && !o.tested ? `<div class="warn" style="margin-bottom:10px;background:color-mix(in srgb,#e67700 12%,transparent);border:1px solid color-mix(in srgb,#e67700 40%,transparent);border-radius:8px;padding:8px 12px;font-size:13px">This outfit hasn't been test-rendered. AI outfits can make the face or mouth drift. On a long video, a short test render first is safer.</div>` : ''}
       <div class="fld"><label>Multi-view</label><div class="seg" id="mvSeg"><button data-mv="0" class="${mv ? '' : 'on'}">Off: one camera</button><button data-mv="1" class="${mv ? 'on' : ''}">On: multi-view</button></div>
         <div class="hint">Multi-view cuts between a wide shot, a three-quarter angle and a punch-in close-up on phrase breaks.${mv ? ' <b>Costs more: 2 extra Kie camera views from the outfit photo (about 8 Kie credits) and roughly double the Runpod render time, so about twice the Runpod cost.</b>' : ' Off keeps the usual single camera.'}</div></div>

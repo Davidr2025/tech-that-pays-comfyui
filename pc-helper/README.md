@@ -19,6 +19,12 @@ Only when it's needed. Asking for a script on the dashboard opens the link `lsfg
 no window, and it closes itself after 30 minutes with nothing to do. It can't be started from a phone or another PC: the job waits
 until **Start it** is pressed on this PC. Log: `logs/helper.log`. `logs/` also keeps a copy of each script it wrote.
 
+## Balances
+
+While it runs, the helper reads the RunPod and Fish Audio balances every 10 minutes and sends the dashboard only the numbers. It uses
+keys already on this PC: put the path of the `.env` file that holds `RUNPOD_API_KEY` and `FISH_AUDIO_API_KEY` in `keys-file.txt`
+next to the script (the path, never the keys). Pressing refresh on the dashboard's Tool balances starts the helper for a fresh reading.
+
 ## How a Subscribr run goes
 
 1. David ticks **Subscribr** in Compare scripts. The dashboard queues a job (Neon `yt_subscribr_jobs`).

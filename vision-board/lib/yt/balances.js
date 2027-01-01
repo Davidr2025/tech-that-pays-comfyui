@@ -1,6 +1,7 @@
 // Tool balances for the YouTube Research header: what's left on each paid service the video machine uses.
 // Live where the service has a balance API and its key is set in Vercel; otherwise the last value someone
 // recorded (yt_balances), shown with its date. Nothing here guesses a number.
+// RunPod and Fish Audio keys stay on David's PC: pc-helper reads those two there and sends only the number (source 'pc').
 import { q } from "./db.js";
 
 const T = 8000;
@@ -49,6 +50,7 @@ const RECORDED = {
   vidiq: { name: "vidIQ", unit: "credits", used_for: "Research, titles, thumbnail scores", why: "vidIQ has no public balance API; record it from vidIQ or ask an agent with the vidIQ connector" },
   subscribr: { name: "Subscribr", unit: "credits", used_for: "Research and ideas", why: "no balance API found yet; record it from Subscribr or ask an agent with the Subscribr connector" },
 };
+const PC_READ = ["runpod", "fish"];
 export const SERVICES = [...Object.keys(LIVE), ...Object.keys(RECORDED)];
 
 export async function balances() {
@@ -60,6 +62,7 @@ export async function balances() {
     const prev = last[id] ? { amount: num(last[id].amount), unit: last[id].unit, note: last[id].note, source: last[id].source, at: last[id].recorded_at } : null;
     if (rec) return { ...base, mode: "recorded", why: rec.why, ...(prev || { amount: null }) };
     const key = process.env[live.env];
+    if (!key && PC_READ.includes(id)) return { ...base, mode: "pc", why: "read by the helper on your PC", ...(prev || { amount: null }) };
     if (!key) return { ...base, mode: "no_key", why: `${live.env} isn't set in Vercel`, last: prev };
     try {
       let v = await live.read(key);
@@ -78,12 +81,13 @@ export async function balances() {
 }
 
 export async function recordBalance(id, b, source) {
-  if (!RECORDED[id]) throw Object.assign(new Error(LIVE[id] ? `${LIVE[id].name} is read live; it can't be typed in` : "Unknown service"), { status: 400 });
+  const pc = source === "pc" && PC_READ.includes(id);
+  if (!RECORDED[id] && !pc) throw Object.assign(new Error(LIVE[id] ? `${LIVE[id].name} is read live; it can't be typed in` : "Unknown service"), { status: 400 });
   const amount = num(b.amount);
-  if (amount === null || amount < 0) throw Object.assign(new Error("Give the balance as a number"), { status: 400 });
+  if (amount === null || (amount < 0 && !pc)) throw Object.assign(new Error("Give the balance as a number"), { status: 400 });
   const note = b.note ? String(b.note).slice(0, 200) : null;
   await q(`INSERT INTO yt_balances(service, amount, unit, note, source, recorded_at) VALUES($1,$2,$3,$4,$5,now())
     ON CONFLICT(service) DO UPDATE SET amount=EXCLUDED.amount, unit=EXCLUDED.unit, note=EXCLUDED.note, source=EXCLUDED.source, recorded_at=now()`,
-    [id, amount, RECORDED[id].unit, note, source]);
+    [id, amount, (RECORDED[id] || LIVE[id]).unit, note, source]);
   return { ok: true };
 }

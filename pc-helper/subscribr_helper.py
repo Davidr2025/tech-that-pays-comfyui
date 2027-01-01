@@ -7,6 +7,8 @@
       quote  open Subscribr, read the credit balance and what the script will cost, spend nothing
       write  only after David pressed "Spend N credits" on the dashboard: write it, copy it back, then fact-check it
   * Claude direct: Claude Code writes the script on his Claude subscription. No API key, no tools.
+  * Balances: reads what's left on RunPod and Fish Audio with the keys already on this PC, and sends the dashboard only
+    the two numbers. The keys are never logged, copied or sent anywhere but to RunPod and Fish Audio themselves.
 
 Nothing runs while it isn't needed. `install` registers a link type (lsfg-script-helper:) with Windows; the dashboard opens
 that link when David asks for a script, Windows starts `start` (no window), and it closes itself after 30 quiet minutes.
@@ -44,6 +46,8 @@ POLL_S = 15
 IDLE_EXIT_S = 30 * 60      # `start` closes itself after this long with nothing to do
 PORT = 47613               # on this PC only: makes sure one helper runs, and a second start keeps it awake
 SCHEME = "lsfg-script-helper"
+BALANCE_EVERY_S = 10 * 60
+KEYS_FILE = HERE / "keys-file.txt"   # one line: the path of the .env file that holds the two keys (the path, not the keys)
 CLAUDE_MODEL = os.environ.get("SCRIPT_MODEL", "opus")
 CLAUDE_TIMEOUT_S = 20 * 60
 NO_WINDOW = 0x08000000 if os.name == "nt" else 0
@@ -332,6 +336,66 @@ def handle_claude(job):
     log(f"Claude script {job['id']}: sent", res.get("error") or f"ok ({len(res['script'].split())} words, {res['model']})")
 
 
+# ------------------------------------------------------------------ balances
+def provider_keys():
+    """RUNPOD_API_KEY and FISH_AUDIO_API_KEY from the .env file named in keys-file.txt."""
+    names = ("RUNPOD_API_KEY", "FISH_AUDIO_API_KEY")
+    if not KEYS_FILE.exists():
+        return {}
+    keys = {}
+    for line in Path(KEYS_FILE.read_text(encoding="utf-8-sig").strip()).read_text(encoding="utf-8-sig", errors="replace").splitlines():
+        m = re.match(r"\s*(?:export\s+)?(\w+)\s*=\s*(.*?)\s*$", line)
+        if m and m[1] in names and m[2].strip("\"'"):
+            keys[m[1]] = m[2].strip("\"'")
+    return keys
+
+
+def ask(url, key, body=None):
+    req = urllib.request.Request(url, data=json.dumps(body).encode() if body else None, headers={
+        "Authorization": f"Bearer {key}", "Content-Type": "application/json", "User-Agent": "script-helper"})
+    with urllib.request.urlopen(req, timeout=20) as r:
+        return json.loads(r.read())
+
+
+def runpod_balance(key):
+    # GraphQL; Runpod says it retires in early 2027 and REST replaces it. If this stops working, look there first.
+    d = ask("https://api.runpod.io/graphql", key, {"query": "query { myself { clientBalance currentSpendPerHr } }"})
+    me = (d.get("data") or {}).get("myself") or {}
+    spend = num(me.get("currentSpendPerHr"))
+    return num(me.get("clientBalance")), f"spending ${spend:.2f}/hr now" if spend and spend >= 0.01 else None
+
+
+def fish_balance(key):
+    d = ask("https://api.fish.audio/wallet/self/api-credit", key)
+    return num(d.get("credit")), "no credit left" if d.get("has_credit") is False else None
+
+
+def send_balances():
+    try:
+        keys = provider_keys()
+    except OSError as e:
+        return log("balances: can't read the keys file:", type(e).__name__)
+    for service, name, read in (("runpod", "RUNPOD_API_KEY", runpod_balance), ("fish", "FISH_AUDIO_API_KEY", fish_balance)):
+        if name not in keys:
+            continue
+        try:
+            amount, note = read(keys[name])
+            if amount is None:
+                raise RuntimeError("the answer had no balance in it")
+            api("POST", f"/balances/{service}", {"amount": amount, "note": note, "source": "pc"})
+        except Exception as e:      # the dashboard keeps the last reading, with its date
+            log(f"balances: {service} failed:", e)
+
+
+def balance_worker(asked):
+    """At the start, every 10 minutes, and when the dashboard's refresh opens the helper again. Doesn't keep it awake."""
+    while True:
+        asked.clear()
+        send_balances()
+        time.sleep(5)
+        asked.wait(BALANCE_EVERY_S)
+
+
 # ------------------------------------------------------------------ loop
 class Activity:
     """When something last happened, and how many jobs are going: decides when a hidden helper closes."""
@@ -394,16 +458,18 @@ def serve(hidden):
         return
     token()
     claude_bin()
-    act = Activity()
+    act, asked = Activity(), threading.Event()
 
     def listen():
         while True:
             srv.accept()[0].close()
             act.touch()
+            asked.set()
     threading.Thread(target=listen, daemon=True).start()
     log(f"Script helper v2 running for {DASHBOARD}." + (f" Closes after {IDLE_EXIT_S // 60} quiet minutes." if hidden else " Ctrl+C to stop."))
     threading.Thread(target=worker, args=("/subscribr/next", handle, act), daemon=True).start()
     threading.Thread(target=worker, args=("/claude-scripts/next", handle_claude, act), daemon=True).start()
+    threading.Thread(target=balance_worker, args=(asked,), daemon=True).start()
     while not (hidden and act.idle_for() > IDLE_EXIT_S):
         time.sleep(2)
     log("Nothing to do, closing.")

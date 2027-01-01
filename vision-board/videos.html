@@ -53,6 +53,14 @@
   .outfits label{border:1px solid var(--border-strong);border-radius:10px;overflow:hidden;cursor:pointer;font-size:13px;font-weight:600}
   .outfits label:has(:checked){outline:3px solid var(--accent)} .outfits img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;background:var(--surface-2)}
   .outfits span{display:flex;gap:7px;padding:8px 10px;align-items:center}
+  #rOutfits [hidden]{display:none}
+  .newout{border:1px solid var(--border-strong);border-radius:10px;padding:12px;margin:0 0 14px;font-size:13.5px}
+  .newout textarea{width:100%;box-sizing:border-box;font:inherit;padding:8px 10px;border:1px solid var(--border-strong);border-radius:8px;background:var(--surface);color:var(--ink)}
+  .newout .ideas{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0} .newout .ideas button{font:inherit;font-size:12.5px;padding:4px 9px;border:1px solid var(--border-strong);border-radius:99px;background:none;color:var(--ink);cursor:pointer}
+  .ojob{display:grid;grid-template-columns:190px minmax(0,1fr);gap:12px;align-items:center;border:1px solid var(--border-strong);border-radius:10px;padding:10px;margin:0 0 10px;font-size:13.5px}
+  .ojob img{width:100%;border-radius:7px;display:block} .ojob input{width:100%;box-sizing:border-box;font:inherit;padding:6px 9px;border:1px solid var(--border-strong);border-radius:7px;margin:4px 0 8px;background:var(--surface);color:var(--ink)}
+  .ojob .row{display:flex;gap:7px;flex-wrap:wrap} .ojob.wait{grid-template-columns:1fr}
+  @media (max-width:520px){.ojob{grid-template-columns:1fr}}
   .ract{display:flex;justify-content:flex-end;gap:9px;margin-top:16px}
   .msg{margin:10px 30px;padding:22px;border:1px dashed var(--border-strong);border-radius:12px;color:var(--ink-2);font-size:14px;height:max-content;flex:1}
 
@@ -211,6 +219,71 @@ async function move(v, to) {
   catch (err) { v.stage = from; draw(); toast(err.message, 8000); if (err.data?.stale) load(true); }
 }
 
+const OUTFIT_IDEAS = ['a navy suit with a white open-collar shirt', 'a fitted charcoal blazer over a black t-shirt', 'a light blue button-down shirt, sleeves rolled', 'a dark green quarter-zip pullover'];
+// The outfit part of the Start Production window: pick one, or make a new one with the same AI outfit maker as the Render tab.
+// Returns {pick()}: the outfit chosen now. A preview is only saved when David presses Keep, and is then the one picked.
+function outfitPicker(d, ws, board, box) {
+  let outfits = board.outfits, jobs = board.outfit_jobs, pick = (outfits.find(o => o.default) || outfits[0]).id, timer = null, drawn = '';
+  const url = `/api/yt?r=/workspaces/${ws.id}`, live = () => d.open && box.isConnected;
+  const open = j => ['queued', 'working'].includes(j.status), shown = () => jobs.filter(j => open(j) || ['done', 'failed'].includes(j.status));
+  const nice = s => s.replace(/^an? /i, '').replace(/^./, c => c.toUpperCase()).slice(0, 60);
+  box.innerHTML = `<div class="outfits" role="radiogroup" aria-label="Outfit"></div><p class="untested" hidden>This outfit isn't marked as tested yet. AI outfits can make the face or mouth drift, so try it on a short video first.</p>
+    <div class="jobs" aria-live="polite"></div>
+    <button class="btn btn-ghost btn-sm" data-new>+ New outfit</button>
+    <form class="newout" hidden><label><b>What should you be wearing?</b><textarea rows="2" maxlength="400" placeholder="e.g. a navy suit with a white open-collar shirt"></textarea></label>
+      <div class="ideas">${OUTFIT_IDEAS.map(x => `<button type="button">${esc(x)}</button>`).join('')}</div>
+      <p>Only the clothes change, starting from the outfit picked above. About $0.02 of kie.ai credits and 30 seconds. Nothing is saved until you press Keep.</p>
+      <div class="ract" style="margin-top:8px"><button type="button" class="btn btn-ghost btn-sm" data-hide>Close</button><button class="btn btn-primary btn-sm" data-make>Make preview</button></div></form>`;
+  const $$ = s => box.querySelector(s), form = $$('.newout'), desc = $$('textarea');
+  const note = () => { $$('.untested').hidden = !!outfits.find(o => o.id === pick)?.tested; };
+  const drawOutfits = () => {
+    $$('.outfits').innerHTML = outfits.map(o => `<label>${o.image ? `<img src="${esc(o.image)}" alt="">` : ''}<span><input type="radio" name="outfit" value="${esc(o.id)}" ${o.id === pick ? 'checked' : ''}>${esc(o.name)}</span></label>`).join('');
+    note();
+  };
+  const drawJobs = () => {
+    const sig = JSON.stringify(shown().map(j => [j.id, j.status]));
+    if (sig === drawn) return;      // leave a name he's typing alone
+    drawn = sig;
+    $$('.jobs').innerHTML = shown().map(j => open(j) ? `<div class="ojob wait">Making ${esc(j.prompt)}… about ${j.model === 'gpt' ? '4 minutes' : '30 seconds'}. You can close this window; the preview waits here.</div>`
+      : j.status === 'failed' ? `<div class="ojob wait"><div>Couldn't make ${esc(j.prompt)}: ${esc(j.error || 'it failed')}</div><div class="row"><button class="btn btn-ghost btn-sm" data-again="${j.id}">Try again</button><button class="btn btn-ghost btn-sm" data-drop="${j.id}">Remove</button></div></div>`
+      : `<div class="ojob"><img src="${esc(j.result_url)}" alt="Preview: ${esc(j.prompt)}"><div><label>Name<input value="${esc(nice(j.prompt))}" maxlength="100" data-name="${j.id}"></label>
+          <div class="row"><button class="btn btn-primary btn-sm" data-keep="${j.id}">Keep and use</button><button class="btn btn-ghost btn-sm" data-again="${j.id}">Try again</button><button class="btn btn-ghost btn-sm" data-drop="${j.id}">Discard</button></div></div></div>`).join('');
+  };
+  const refresh = async () => {
+    const b = await call(`${url}/render`); if (!live()) return;
+    ({ outfits, outfit_jobs: jobs } = b); drawOutfits(); drawJobs(); watch();
+  };
+  const watch = () => { clearTimeout(timer); if (jobs.some(open)) timer = setTimeout(() => { if (live()) refresh().catch(watch); }, 4000); };
+  const make = async (prompt, base) => {
+    await post(`${url}/outfits/make`, { base_outfit_id: base, prompt, model: 'nano' });
+    const helper = await post('/api/yt?r=/helper/wake').catch(() => ({}));
+    if (!helper.awake) toast('Your server didn\'t answer. The outfit is made when it\'s back.', 8000);
+    await refresh();
+  };
+  const busy = async (b, fn) => { b.disabled = true; try { await fn(); } catch (err) { toast(err.message, 8000); } finally { b.disabled = false; } };
+  box.onchange = e => { if (e.target.name === 'outfit') { pick = e.target.value; note(); } };
+  box.onclick = e => {
+    const b = e.target.closest('button'); if (!b) return;
+    const x = b.dataset, job = id => jobs.find(j => j.id === +id);
+    if ('new' in x) { form.hidden = false; b.hidden = true; desc.focus(); }
+    else if ('hide' in x) { form.hidden = true; $$('[data-new]').hidden = false; }
+    else if (b.parentNode.className === 'ideas') desc.value = b.textContent;
+    else if (x.keep) busy(b, async () => {
+      const r = await post(`${url}/outfits/jobs/${x.keep}/keep`, { name: $$(`[data-name="${x.keep}"]`).value.trim() });
+      pick = r.outfit.id; await refresh(); toast('Saved to your outfits and picked for this video.', 4000);
+    });
+    else if (x.drop) busy(b, async () => { await post(`${url}/outfits/jobs/${x.drop}/discard`); await refresh(); });
+    else if (x.again) busy(b, async () => { const j = job(x.again); await post(`${url}/outfits/jobs/${j.id}/discard`); await make(j.prompt, j.base_outfit_id); });
+  };
+  form.onsubmit = e => {
+    e.preventDefault();
+    const text = desc.value.trim(); if (text.length < 3) return toast('Describe the outfit first.');
+    busy($$('[data-make]'), async () => { await make(text, pick); desc.value = ''; form.hidden = true; $$('[data-new]').hidden = false; });
+  };
+  drawOutfits(); drawJobs(); watch();
+  return { pick: () => pick };
+}
+
 // Start Production uses the Render tab's own queue: same outfits, same cost check, one render per video.
 async function startRender(v) {
   if (v.format === 'Shorts') return toast('Shorts can\'t be rendered from here yet. Start them with Shortify in Claude Code.', 8000);
@@ -232,9 +305,9 @@ async function startRender(v) {
     if (!r) return stop(v.stage === 'Done' ? 'This video is already done. To render it again, move it to Scripting first.' : 'Move this video to Scripting first, then start the render.');
     if (r.script_error) return stop(`The script can't be used: ${r.script_error}.`);
     if (!board.outfits.length) return stop('There are no outfits for this channel yet. Add one in YouTube Research, Render tab.');
-    const pick = (board.outfits.find(o => o.default) || board.outfits[0]).id, ahead = board.queue.length;
+    const ahead = board.queue.length;
     d.innerHTML = `<h2 id="rTitle">Start this render?</h2><p>${esc(r.title)}</p>
-      <div class="outfits" role="radiogroup" aria-label="Outfit">${board.outfits.map(o => `<label>${o.image ? `<img src="${esc(o.image)}" alt="">` : ''}<span><input type="radio" name="outfit" value="${esc(o.id)}" ${o.id === pick ? 'checked' : ''}>${esc(o.name)}</span></label>`).join('')}</div>
+      <div id="rOutfits"></div>
       <label class="mvopt" style="display:flex;gap:10px;align-items:flex-start;margin:12px 0;padding:10px 12px;border:1px solid var(--line,#ddd);border-radius:10px;cursor:pointer">
         <input type="checkbox" id="rMv" ${r.multiview ? 'checked' : ''} style="margin-top:3px">
         <span><b>Multi-view</b>: cut between a wide shot, a three-quarter angle and a punch-in close-up.<br>
@@ -242,6 +315,7 @@ async function startRender(v) {
       <p><b id="rCost">About $${r.est.cost.toFixed(2)} on Runpod</b>, plus the voice on Fish Audio if your voice plan charges for it. ${r.est.minutes} minute video, ready in about ${Math.round(r.est.clips * 10.5 + 3)} minutes${ahead ? `, after the ${ahead} ahead of it` : ''}.</p>
       <p>You can cancel in YouTube Research, Render tab, until it starts.</p>
       <div class="ract"><button class="btn btn-ghost" data-no>Cancel</button><button class="btn btn-primary" id="rGo">Start render ($${r.est.cost.toFixed(2)})</button></div>`;
+    const outfit = outfitPicker(d, ws, board, $('rOutfits'));
     const mvBox = $('rMv'), mvCost = () => { const c = r.est.cost * (mvBox.checked ? 2 : 1);
       $('rCost').textContent = `About $${c.toFixed(2)} on Runpod${mvBox.checked ? ' with multi-view' : ''}`;
       $('rGo').textContent = `Start ${mvBox.checked ? 'multi-view ' : ''}render ($${c.toFixed(2)})`; };
@@ -249,7 +323,7 @@ async function startRender(v) {
     $('rGo').onclick = async () => {
       $('rGo').disabled = true;
       try {
-        const done = await post(`/api/yt?r=/workspaces/${ws.id}/render/${id}`, { outfit_id: d.querySelector('[name=outfit]:checked').value, multiview: $('rMv').checked });
+        const done = await post(`/api/yt?r=/workspaces/${ws.id}/render/${id}`, { outfit_id: outfit.pick(), multiview: $('rMv').checked });
         const helper = await post('/api/yt?r=/helper/wake').catch(() => ({}));
         d.close();
         toast(done.existing ? 'That video is already in the render queue.' : helper.awake ? 'Render queued. Your server starts it within a minute.' : 'Render queued, but your server didn\'t answer. It will start when the server is back.', 8000);

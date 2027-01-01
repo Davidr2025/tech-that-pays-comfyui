@@ -72,6 +72,7 @@ A Kanban of every video record for both channels, one column per stage. Click a 
   `/wallet/self/api-credit`) are live when their key is set in Vercel, otherwise "unavailable" with the reason. vidIQ and
   Subscribr have no balance API the dashboard can call: their value is recorded (pencil in the sidebar, or
   `POST /balances/vidiq|subscribr {amount, source:"agent"}` with the content machine token) and shown with its date.
+  RunPod and Fish Audio: without their key in Vercel, `pc-helper` reads them on David's PC and posts only the number (`source: "pc"`).
   Last readings are kept in Neon `yt_balances`.
 - **Renders:** dropping a card on **Start Production** asks for the outfit, shows the cost, and puts the video in the Render tab's queue. Both places use that one queue, and the database allows one open render per video. Shorts aren't covered.
 - **Where records live:** `lib/yt/store.js` serves the Production board, the Render tab and YSM from Supabase or Airtable, following the Supabase table `data_switch` (skill `render`), the same row the render on the VPS reads.

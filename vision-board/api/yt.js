@@ -32,7 +32,8 @@ const TOKEN_ROUTES = [/^GET \/production(\/\d+)?$/, /^POST \/production\/\d+\/sc
   // Thumbnails tab: the VPS helper makes final thumbnails with kie.ai
   /^GET \/thumbs\/next$/, /^POST \/thumbs\/jobs\/\d+\/done$/,
   // Tool balances: an agent with the vidIQ or Subscribr connector can record what it sees
-  /^POST \/balances\/(vidiq|subscribr)$/,
+  // and the helper on David's PC sends RunPod and Fish Audio (their keys stay on that PC)
+  /^POST \/balances\/(vidiq|subscribr|runpod|fish)$/,
   // Subscribr scripts: subscribr_helper.py on David's PC, in a browser he signed in to himself
   /^GET \/subscribr\/next$/, /^POST \/subscribr\/\d+\/result$/,
   // Claude direct: the same helper, on David's Claude subscription
@@ -614,7 +615,7 @@ const ROUTES = [
   ["GET", /^\/subscribr\/next$/, () => nextSubscribr()],
   ["POST", /^\/subscribr\/(\d+)\/result$/, async (m, p, b) => stErr(() => subscribrResult(N(m[1]), b))],
   ["POST", /^\/balances\/(\w+)$/, async (m, p, b) => {
-    try { return await recordBalance(m[1], b, b.source === "agent" ? "agent" : "manual"); }
+    try { return await recordBalance(m[1], b, ["agent", "pc"].includes(b.source) ? b.source : "manual"); }
     catch (e) { if (e.status) throw new HttpError(e.status, e.message); throw e; }
   }],
   ["POST", /^\/workspaces$/, (m, p, b) => createWs(b)],
