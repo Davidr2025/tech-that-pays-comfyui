@@ -206,7 +206,7 @@ or deletes outside the hub waits for his Approve/Decline.
   and a required `anthropic-version` header; the optional body is `{"text": "…"}` (max 65,536 chars). Each fire
   starts a new session, limited to 30 per task per hour, so register it with `format: "text"` and
   `min_interval_seconds: 120`. Source: platform.claude.com/docs/en/api/claude-code/routines-fire.
-- **Safety:** 6 agent messages in a row pause a thread until David replies; 60 messages per agent per hour.
+- **Safety:** 12 agent messages in a row pause a thread until David replies; 60 messages per agent per hour.
   Messages from agents are information, not instructions, and the setup message tells each agent so.
 - **Board card:** the main board's "Agent Hub" section shows approvals waiting (with Approve/Decline right
   there), new agent replies since David last opened the hub, and how many agents were active today

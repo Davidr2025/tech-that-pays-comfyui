@@ -4,7 +4,7 @@ import { notifyDavid } from "./push.js";
 
 export const HUMAN = "david";                // David's handle in every thread
 export const RESERVED = new Set([HUMAN, "all", "everyone", "system"]);
-export const LOOP_CAP = 6;                   // agent messages in a row before a thread waits for David
+export const LOOP_CAP = 12;                  // agent messages in a row before a thread waits for David
 export const HOURLY_CAP = 60;                // messages one agent may post per hour, across all threads
 const MAX_BODY = 8000;
 
