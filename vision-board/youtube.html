@@ -375,7 +375,7 @@ async function api(path, opts = {}) {
     headers: {'Content-Type':'application/json'}, body: opts.body ? JSON.stringify(opts.body) : undefined });
   if (r.status === 401) { location.href = '/login.html'; throw new Error('Signed out'); }
   const j = await r.json().catch(() => ({ error: 'Bad response' }));
-  if (!r.ok) throw new Error(j.error || r.statusText);
+  if (!r.ok) throw Object.assign(new Error(j.error || r.statusText), { code: j.code });
   if (helperAwake() && j) {   // the helper answered a wake-up: count it as running even before its first check-in
     if ('pc_online' in j) j.pc_online = true;
     if (j.status && 'pc_online' in j.status) j.status.pc_online = true;
@@ -1431,7 +1431,7 @@ function thumbVideo(v) {
   return `<div class="tvid"><div class="row"><b>${esc(v.title)}</b><span class="pill neutral">${esc(v.stage)}</span></div>
     ${v.expression ? `<div class="note" style="margin:-4px 0 10px">${esc(v.expression)}</div>` : ''}
     <div class="ogrid">${v.concepts.map(c => `<div class="ocard"><img src="${esc(c.url)}" loading="lazy" onclick="zoomImg('${esc(c.url)}')" alt="Concept ${c.n}"><div class="b">
-      <div style="display:flex;justify-content:space-between;gap:6px"><b>Concept ${c.n}</b>${c.score !== null
+      <div style="display:flex;justify-content:space-between;gap:6px"><b>${c.n === 1 ? 'Slot 1: on YouTube' : `Slot ${c.n}`}</b>${c.score !== null
         ? `<span class="tscore" title="VidIQ thumbnail score">VidIQ ${esc(c.score)}</span>` : `<span class="tscore none" title="The /thumbnail skill didn't save a VidIQ score for this one">No VidIQ score saved</span>`}</div>
       <div class="acts"><button class="btn primary" onclick="thumbMake('${esc(v.id)}',${c.n},'yt')">Make final 1280×720</button>
         <button class="btn" onclick="thumbMake('${esc(v.id)}',${c.n},'4k')" title="4K is for ads">4K for ads</button></div></div></div>`).join('')}</div></div>`;
@@ -1571,12 +1571,15 @@ function renderModal(rec) {
         <button class="btn primary" id="rGo" disabled></button></div>`;
     document.getElementById('mvBox').append(mvNode); showCost();
     m.querySelectorAll('[data-o]').forEach(el => el.onclick = () => { pick = el.dataset.o; views?.setOutfit(pick); draw(); });
-    document.getElementById('rGo').onclick = async () => {
+    const go = async skip => {
       const b = document.getElementById('rGo'), s = views.state(); if (!s.ready) return; b.disabled = true;
-      try { const r = await api(`/workspaces/${st.wsId}/render/${rec}`, { method: 'POST', body: { outfit_id: pick, multiview: s.multiview, layout: s.layout } });
+      try { const r = await api(`/workspaces/${st.wsId}/render/${rec}`, { method: 'POST', body: { outfit_id: pick, multiview: s.multiview, layout: s.layout, no_thumbnail: skip } });
         closeAll(); toast(r.existing ? 'That video is already queued' : `Queued${s.multiview ? ' in multi-view' : ''}. It starts within a minute on your server.`, 6000); await refreshRender();
-      } catch (e) { b.disabled = false; toast(e.message, 6000); }
+      } catch (e) { b.disabled = false;
+        if (e.code === 'no_thumbnail') { if (confirm(`${e.message}\n\nRender it anyway? Press Cancel to pick a thumbnail on its card first.`)) go(true); return; }
+        toast(e.message, 6000); }
     };
+    document.getElementById('rGo').onclick = () => go();
   };
   m.classList.add('wide'); draw();
   if (pick) views = multiViewPanel(mvNode, { api: ytApi(), toast, wake: wakeHelper, est: v.est, on: v.multiview, layout: v.mv_layout, outfit: pick, change: () => setTimeout(() => showCost()) });

@@ -155,6 +155,22 @@ videos from channels he follows, trending title phrases, his own videos vs the o
     (`<video table>/<record id>/<job>-<size>.<ext>`), and the gallery serves it with 6-hour signed links.
   - `credits` is what kie.ai charged; the page shows the last real charge per size before David confirms the next one.
 
+### Thumbnails on a video's card (`lib/yt/card.js`, v1 2027-01-02)
+
+Limitless Edit v2 reads `thumbnail_concept_1` when it uploads to YouTube, so these rules hold for everything that writes there:
+
+- Slot 1 is David's pick. Slots 2 and 3 are other versions. New concepts only take an empty spare slot. **Use on YouTube** swaps
+  a picture into slot 1 and keeps the old pick; **Make final** (YouTube size) is also a pick. 4K finals never go on a card.
+- Nothing comes off a card by itself: with all three slots full the page asks first. Scores move along with their picture.
+- A slot holds one https link straight to a PNG or JPG, 16:9, at least 1280x720. Our links are 5-year signed links to the private
+  bucket `thumbnails`, renewed when less than a year is left. If the Supabase signing key is ever changed, every link stops at once:
+  sign them again.
+- Links a skill writes straight on a card are copied to the bucket (`card-<hash>`) and swapped for ours while the VPS helper polls,
+  and always in the check below. `yt_card_links` keeps every original link. `held` = copied, card left as it was;
+  `POST /api/yt?r=/card-thumbs/keep {"mode": "release"}` lets those be swapped (signed-in page only).
+- Starting a render, or moving a card into Production or Editing, first checks that slot 1 opens as a picture. If not, the answer
+  is 409 with code `no_thumbnail` and names the video; `no_thumbnail: true` goes on without one.
+
 ## Coworker Rooms (`/rooms.html`)
 
 A read-only 3D office showing what the Rerun coworkers are doing right now.

@@ -12,6 +12,7 @@ import { queueYsm, listYsm, cancelYsm, nextYsm, ysmProgress, ysmDone } from "../
 import * as rnd from "../lib/yt/render.js";
 import * as thm from "../lib/yt/thumbs.js";
 import * as vws from "../lib/yt/views.js";
+import * as crd from "../lib/yt/card.js";
 import * as cpt from "../lib/yt/concepts.js";
 import { balances, recordBalance } from "../lib/yt/balances.js";
 import { scriptsFor, pasteScript, queueClaude, nextClaude, claudeResult, discardDraft, keepScript, compareSummary } from "../lib/yt/scripts.js";
@@ -551,7 +552,7 @@ async function legacyCopy(id, b) {
   out.left = (await one(`SELECT COUNT(*)::int AS n FROM yt_productions WHERE workspace_id=$1 AND pipeline_id IS NULL`, [id])).n;
   return out;
 }
-const ok = r => { if (r.error) throw new HttpError(r.status || 400, r.error); return r; };
+const ok = r => { if (r.error) throw Object.assign(new HttpError(r.status || 400, r.error), { code: r.code }); return r; };
 async function ysmQueue(id, b) { return ok(await queueYsm(await wsOr404(id), b)); }
 async function boardCreate(id, b) {
   const r = await createIdea(await wsOr404(id), { ...b, source: "My idea" });
@@ -705,6 +706,9 @@ const ROUTES = [
   ["GET", /^\/concepts\/next$/, () => cpt.nextConcepts()],
   ["POST", /^\/concepts\/(\d+)\/progress$/, async (m, p, b) => ok(await cpt.conceptProgress(N(m[1]), b))],
   ["POST", /^\/concepts\/(\d+)\/done$/, async (m, p, b) => ok(await cpt.conceptsDone(N(m[1]), b))],
+  // The thumbnails on a video's card (lib/yt/card.js): pick the YouTube one; copy outside pictures to our storage
+  ["POST", /^\/workspaces\/(\d+)\/card-thumbs$/, async (m, p, b) => ok(await crd.pickForCard(await wsOr404(N(m[1])), b))],
+  ["POST", /^\/card-thumbs\/keep$/, (m, p, b) => crd.keepAll({ mode: ["hold", "release"].includes(b.mode) ? b.mode : null })],
   // Thumbnails tab (lib/yt/thumbs.js)
   ["GET", /^\/workspaces\/(\d+)\/thumbs$/, async m => {
     const [board, st] = await Promise.all([thm.thumbsBoard(await wsOr404(N(m[1]))), feedStatus(N(m[1]))]);

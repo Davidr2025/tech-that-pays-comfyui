@@ -6,6 +6,7 @@
 // "start" there is. The Supabase secret key stays on the server and bypasses row security, so only fixed tables are reachable.
 import { requestIsAuthed } from "../lib/auth.js";
 import { sb, sbAll, supabaseReady } from "../lib/supabase.js";
+import { checkCard } from "../lib/yt/card.js";
 import { q } from "../lib/yt/db.js";
 import { VIDEO_TABLES, isRecordId, idFilter } from "../lib/yt/store.js";
 
@@ -13,6 +14,7 @@ export const config = { runtime: "edge" };
 
 const TABLES = Object.fromEntries(Object.values(VIDEO_TABLES).map(t => [t.slug, t.table]));
 const STAGES = ["Research", "Ideas", "Idea Bank", "Title", "Thumbnail", "Scripting", "Production", "Render Failed", "Editing", "Done", "Live", "Tracking", "Delete"];
+const IN_PRODUCTION = ["Start Production", "Production", "Creation In Progress", "Render Failed", "Editing"];
 const CARD = [
   "id", "airtable_record_id", "video_title", "working_title", "stage", "format", "is_test", "approved", "date_added", "niche", "keywords",
   "idea_score", "final_video_url", "youtube_url", "script_scene:script_json->segments->0->>script"
@@ -44,7 +46,7 @@ export default async function handler(request) {
   }
 }
 
-async function move(table, { id, from, to }) {
+async function move(table, { id, from, to, no_thumbnail }) {
   if (to === "Start Production" || to === "Creation In Progress") return json({ error: "Rendering sets that stage. Drop the card on Start Production to start a render." }, 400);
   if (!id || !STAGES.includes(to) || typeof from !== "string") return json({ error: "Unknown stage" }, 400);
   const [row] = await sb("GET", `/rest/v1/${table}`, { query: { select: "id,airtable_record_id,stage", ...idFilter(id) } });
@@ -52,6 +54,11 @@ async function move(table, { id, from, to }) {
   const jobs = await q(`SELECT status FROM yt_render_jobs WHERE record_id IN ($1,$2) AND status IN ('preparing','queued','rendering')`, [row.id, row.airtable_record_id || row.id]);
   if (jobs.length) {
     return json({ error: jobs[0].status === "rendering" ? "This video is rendering. It moves by itself when the render ends." : "This video is waiting to render. Cancel it in YouTube Research, Render tab, to move it." }, 409);
+  }
+  // into production only with a YouTube thumbnail that opens, unless he says to go on without one
+  if (!no_thumbnail && ["Production", "Editing"].includes(to) && !IN_PRODUCTION.includes(from)) {
+    const t = await checkCard(table, row.id);
+    if (!t.ok) return json({ error: t.why, code: "no_thumbnail" }, 409);
   }
   // only if it is still where this page last saw it, so an old tab can't undo a newer move
   const [saved] = await sb("PATCH", `/rest/v1/${table}`, { query: { id: `eq.${row.id}`, stage: `eq.${from}`, select: "id,stage" }, body: { stage: to } });

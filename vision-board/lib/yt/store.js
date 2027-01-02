@@ -89,16 +89,27 @@ function supabaseStore(tableId) {
       return toRecord(row);
     },
     async patch(id, fields) {
-      const { row, extra } = toRow(fields);
+      const { row, extra } = toRow(fields), picture = row.thumbnail_concept_1;
+      delete row.thumbnail_concept_1;   // never written over what is on the card: see below
       if (Object.keys(extra).length) row.research_extra = { ...((await one(id))?.research_extra || {}), ...extra };
       const [saved] = await sb("PATCH", path, { query: idFilter(id), body: row });
       if (!saved) throw new Error("That video isn't in Supabase");
+      if (picture) await store.addPicture(saved, picture);
       return toRecord(saved);
     },
     async create(fields) {
-      const { row, extra } = toRow(fields);
+      const { row, extra } = toRow(fields), picture = row.thumbnail_concept_1;
+      delete row.thumbnail_concept_1;
       const [saved] = await sb("POST", path, { body: { format: "Long Form", ...row, research_extra: extra } });
+      if (picture) await store.addPicture(saved, picture);
       return toRecord(saved);
+    },
+    /** A thumbnail link that came with a script: on the card where there is room, else kept under Other fields. */
+    async addPicture(row, link) {
+      if (!/^https:\/\//.test(link)) return;
+      const { putLink } = await import("./card.js");
+      const r = await putLink(table, row.id, link).catch(e => (console.error("card picture", e.message), { full: true }));
+      if (r.full) await sb("PATCH", path, { query: idFilter(row.id), body: { research_extra: { ...(row.research_extra || {}), "Extra Thumbnail URL": link } } });
     },
     /** Put the chosen outfit on the video. produce_video.py makes its own link when the render starts. */
     async setOutfit(id, outfit, fields) {

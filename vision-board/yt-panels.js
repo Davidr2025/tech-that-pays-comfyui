@@ -111,14 +111,18 @@
       head(); wear();
       if (!d) { list.innerHTML = `<div class="ypm yperr">${esc(err)}</div>`; return; }
       const finals = (d.finals || []).filter(j => j.status !== 'discarded');
-      list.innerHTML = d.jobs.map(j => {
+      const use = (slot, data) => slot === 1 ? '<b class="ypm">Goes on YouTube</b>' : `<button type="button" data-use='${JSON.stringify(data)}'>Use on YouTube</button>${slot ? ` <span class="ypm">On the card, slot ${slot}</span>` : ''}`;
+      const card = o.record && d.card?.some(s => s.url) ? `<div class="ypmine"><b>On this video's card</b><div class="ypgrid" style="grid-template-columns:repeat(3,minmax(0,1fr))">${d.card.map(s => `<figure>${pic(s.url, `Thumbnail in slot ${s.slot}`, false, s.slot === 1 ? 'Nothing picked yet' : 'Empty')}
+          <figcaption>Slot ${s.slot}${s.score !== null ? ` · vidIQ ${esc(s.score)}` : ''}</figcaption>${s.url ? `<div class="ypacts">${use(s.slot === 1 ? 1 : null, { record_id: o.record, slot: s.slot })}</div>` : ''}</figure>`).join('')}</div></div>` : '';
+      list.innerHTML = card + d.jobs.map(j => {
         const top = o.record ? '' : `<b>${esc(j.title)}</b> `;
         if (OPEN(j.status)) return `<div class="ypmine">${top}<div class="ypm">${j.status === 'queued' ? (d.pc_online ? 'Starting…' : 'Waiting for your server') : `${esc(j.stage || 'Working')}…`}${j.status === 'queued' ? ` <button type="button" data-drop="${j.id}">Cancel</button>` : ''}</div></div>`;
         if (j.status === 'failed') return `<div class="ypmine">${top}<div class="yperr">${esc(j.error || 'It failed')}</div><div class="ypacts"><button type="button" data-drop="${j.id}">Remove</button></div></div>`;
         return `<div class="ypmine">${top}${j.error ? `<div class="ypm">${esc(j.error)}</div>` : ''}<div>${j.concepts.map(c => `<div class="ypshot"><div class="ypside">${pic(c.image, c.label || 'Thumbnail concept', false, 'The picture could not be opened')}${score(c.score, 'vidIQ score')}</div>
           <div class="ypinfo"><b>${esc(c.label || 'Concept')}</b>${c.why ? `<div class="ypm">${esc(c.why)}</div>` : ''}
-          <div class="ypacts"><button type="button" class="ypp" data-final="${j.id}" data-i="${c.i}" data-rec="${esc(j.record_id)}">Make final (${d.final_credits ? `about ${d.final_credits} ` : ''}Kie credits)</button><button type="button" data-drop="${j.id}" data-i="${c.i}">Discard</button></div></div></div>`).join('')}</div></div>`;
-      }).join('') + (finals.length ? `<div class="ypmine"><b>Finals</b>${finals.map(f => `<div class="ypshot"><div class="ypside">${pic(f.image_url, 'Final thumbnail', false, OPEN(f.status) ? 'Making it…' : f.error || 'It failed')}${score(f.concept_score, 'vidIQ score of its concept')}</div><div class="ypinfo ypm">${esc(f.size_label)}${f.image_url ? '. Click it to open, then save it.' : ''}</div></div>`).join('')}</div>` : '');
+          <div class="ypacts"><button type="button" class="ypp" data-final="${j.id}" data-i="${c.i}" data-rec="${esc(j.record_id)}">Make final (${d.final_credits ? `about ${d.final_credits} ` : ''}Kie credits)</button><button type="button" data-drop="${j.id}" data-i="${c.i}" title="Hides it from this list. A picture on the card stays there.">Discard</button></div><div class="ypacts">${use(c.slot, { record_id: j.record_id, concept_job: j.id, concept_i: c.i })}</div></div></div>`).join('')}</div></div>`;
+      }).join('') + (finals.length ? `<div class="ypmine"><b>Finals</b>${finals.map(f => `<div class="ypshot"><div class="ypside">${pic(f.image_url, 'Final thumbnail', false, OPEN(f.status) ? 'Making it…' : f.error || 'It failed')}${score(f.concept_score, 'vidIQ score of its concept')}</div><div class="ypinfo ypm">${esc(f.size_label)}${f.image_url ? '. Click it to open, then save it.' : ''}${f.image_url && f.size === 'yt' ? `<div class="ypacts">${use(f.slot, { record_id: f.record_id, final: f.id })}</div>` : ''}</div></div>`).join('')}</div>` : '');
+      list.querySelectorAll('.yppic img').forEach(i => { i.onerror = () => { i.outerHTML = '<span>This link no longer opens</span>'; }; });
       if (!o.record) box.closest('[data-concepts]')?.toggleAttribute('hidden', !d.jobs.length);
     };
     const load = async () => {
@@ -133,6 +137,10 @@
     box.addEventListener('click', e => {
       const b = e.target.closest('button[type=button]'); if (!b) return; const x = b.dataset;
       if (x.n) { count = +x.n; head(); }
+      else if (x.use) busy(o, b, async () => { const w = JSON.parse(x.use); let r = await o.api('POST', '/card-thumbs', w);
+        if (r.full) { if (!confirm('All three slots on this card are full.\n\nPress OK to put this one on YouTube, move the current YouTube one to slot 3, and take the picture in slot 3 off the card. That picture stays in your storage.')) return;
+          r = await o.api('POST', '/card-thumbs', { ...w, replace: 3 }); }
+        o.toast('Done. This thumbnail goes on YouTube.', 4000); await load(); });
       else if (x.final) busy(o, b, async () => { await o.api('POST', '/thumbs', { record_id: x.rec, concept_job: +x.final, concept_i: +x.i, size: 'yt' }); o.toast('Making the final. It takes a minute or two.', 5000); o.finals?.(); await started(); });
       else if (x.drop) busy(o, b, async () => { await o.api('POST', `/concepts/${x.drop}/discard`, x.i === undefined ? {} : { i: +x.i }); await load(); });
     });

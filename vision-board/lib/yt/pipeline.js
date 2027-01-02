@@ -62,7 +62,7 @@ export async function listBoard(ws) {
   const col = new Map(BOARD_COLUMNS.flatMap(([k, , stages]) => stages.map(s => [s, k])));
   const items = (await store.list([...col.keys()], BOARD_FIELDS)).map(r => {
     const f = r.fields || {}, it = toItem(r, store);
-    return { ...it, column: col.get(it.stage), video_id: ytId(it.reference), thumb: url(f["Final Thumbnail URL"]) || url(f["Thumbnail Concept 1"]),
+    return { ...it, column: col.get(it.stage), video_id: ytId(it.reference), thumb: url(f["Thumbnail Concept 1"]) || url(f["Final Thumbnail URL"]),
       final_url: url(f["Final Video URL"]), published_url: url(f["Published Video URL"]), cm_script: f["Content Machine Script"] || "" };
   });
   items.sort((a, b) => (b.date || "").localeCompare(a.date || ""));

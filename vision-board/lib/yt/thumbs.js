@@ -11,6 +11,7 @@ import { q, one } from "./db.js";
 import { channelFor } from "./pipeline.js";
 import { VIDEO_TABLES, isRecordId, idFilter } from "./store.js";
 import { conceptFor, signThumbs as sign } from "./concepts.js";
+import { cardSlots, putOnCard, keepSoon } from "./card.js";
 import { sb, sbAll, supabaseReady } from "../supabase.js";
 
 export const SIZES = { yt: { label: "YouTube 1280×720", w: 1280, h: 720 }, "4k": { label: "4K for ads (3840×2160)", w: 3840, h: 2160 } };
@@ -80,8 +81,8 @@ export async function thumbsBoard(ws) {
 export async function finalsFor(ws, recordId) {
   const scores = await conceptScores(tableFor(ws).table);
   const jobs = await q(`SELECT * FROM yt_thumb_jobs WHERE video_table=$1 AND record_id=$2 AND status <> 'discarded' ORDER BY id DESC LIMIT 12`, [tableFor(ws).table, recordId]);
-  const urls = await sign(jobs.map(j => j.image_path).filter(Boolean));
-  return jobs.map(j => ({ ...pub(j, urls), concept_score: scores.get(j.concept_url) ?? null }));
+  const urls = await sign(jobs.map(j => j.image_path).filter(Boolean)), card = await cardSlots(tableFor(ws).table, recordId);
+  return jobs.map(j => ({ ...pub(j, urls), slot: j.image_path ? card.slotOf(j.image_path) : null, concept_score: scores.get(j.concept_url) ?? null }));
 }
 
 /** Queue a final. The page has already shown David the price and he confirmed. */
@@ -116,6 +117,7 @@ export async function discardFinal(ws, id) {
 // ------------------------------------------------------------------ the VPS helper's side (bearer token)
 /** The helper claims the oldest waiting job. It gets the concept and David's thumbnail headshot as reference images. */
 export async function nextFinal() {
+  await keepSoon();
   await q(`UPDATE yt_thumb_jobs SET status='queued' WHERE status='working' AND updated_at < now() - interval '${STALE_MIN} minutes'`);
   const r = await one(`UPDATE yt_thumb_jobs SET status='working', updated_at=now()
       WHERE id = (SELECT id FROM yt_thumb_jobs WHERE status='queued' ORDER BY id LIMIT 1) RETURNING *`);
@@ -151,5 +153,8 @@ export async function finalDone(id, b) {
   await sb("POST", `/storage/v1/object/${BUCKET}/${path.split("/").map(encodeURIComponent).join("/")}`, {
     body: new Uint8Array(await img.arrayBuffer()), headers: { "content-type": /^image\//.test(type) ? type : "image/png", "x-upsert": "true" } });
   await q(`UPDATE yt_thumb_jobs SET status='done', image_path=$1, error=NULL, credits=$2, updated_at=now() WHERE id=$3`, [path, credits, id]);
-  return { ok: true, saved: true };
+  // "Make final" was his pick, so it goes on the card as the YouTube one; the old pick moves to a spare slot. With no room it
+  // waits in the gallery, where he can choose. 4K is for ads and too big for YouTube, so it never goes on a card.
+  const card = j.size === "yt" ? await putOnCard(j.video_table, j.record_id, { path }, { pick: true }).catch(e => (console.error("card", e.message), null)) : null;
+  return { ok: true, saved: true, slot: card?.slot ?? null };
 }

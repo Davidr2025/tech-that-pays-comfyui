@@ -11,8 +11,9 @@
 // The Video Pipeline board (videos.html) starts renders through queueRender too, so there is one queue and one check.
 import { q, one } from "./db.js";
 import { channelFor } from "./pipeline.js";
-import { storeFor, isRecordId } from "./store.js";
+import { storeFor, isRecordId, VIDEO_TABLES } from "./store.js";
 import { layoutById, layoutClips, acceptedViews, LAYOUTS, DEFAULT_LAYOUT } from "./views.js";
+import { checkCard } from "./card.js";
 
 const LONG_FORMAT = "16:9";                      // the Render tab covers the two long-form tables for now
 const CHANNEL_NAME = { tblLeJUl8iwpcpDXq: "Tech That Pays", tbl88nDLHsYQaQjzs: "Limitless Mortgages" };
@@ -169,7 +170,7 @@ function toVideo(r, store) {
   const f = r.fields || {}, est = countClips(f["Script JSON"]);
   return { id: r.id, title: f["Video Title"] || "(untitled)", stage: f.Stage || "", approved: !!f.Approved, date: f["Date Added"] || "",
     has_script: !!f["Script JSON"], est: est.error ? null : est, script_error: f["Script JSON"] ? est.error || null : "No script yet",
-    final_url: f["Final Video URL"] || null, thumb: f["Final Thumbnail URL"] || f["Thumbnail Concept 1"] || null,
+    final_url: f["Final Video URL"] || null, thumb: f["Thumbnail Concept 1"] || f["Final Thumbnail URL"] || null,
     cost: f["Render Cost USD"] ?? null, image: (f.reference_image || [])[0]?.thumbnails?.large?.url || null,
     image_path: r.image_path || null, multiview: !!f.Multiview,
     mv_layout: layoutById(f.multiview_layout)?.id || DEFAULT_LAYOUT, url: store.url(r.id) };
@@ -212,6 +213,11 @@ export async function queueRender(ws, recId, b) {
   const outfit = await store.outfit(b.outfit_id);
   if (!outfit || outfit.format !== LONG_FORMAT || !outfit.image_full)
     return { error: "Pick an outfit for this channel", status: 400 };
+  // Every video needs its YouTube thumbnail on the card before production; he can still choose to go on without one.
+  if (!b.no_thumbnail && store.kind === "supabase") {
+    const t = await checkCard(VIDEO_TABLES[ch.table].table, recId);
+    if (!t.ok) return { error: t.why, status: 409, code: "no_thumbnail" };
+  }
   // The job goes in first: the database allows one open render per video, so two clicks (or the Render tab and the
   // Video Pipeline board at once) can't both start it. It waits as "preparing" until the record is ready.
   // Multi-view is stored on the record (column multiview), which the render reads. Only Supabase has that column.

@@ -2,10 +2,12 @@
 // design them and vidIQ draw them, wearing the video's outfit, from his real photos. Nothing here spends money itself.
 //   - vidIQ charges per picture, so the count he picked is the most that can be ordered: the helper enforces it.
 //   - A run that stops halfway is never restarted by itself, because its pictures may already be paid for.
-//   - Concepts wait here (images copied to our storage) until he presses Make final or Discard. The card isn't changed.
+//   - Each picture is copied to our storage and put on the card at once, in an empty spare slot (2 or 3). Slot 1, the one that
+//     goes on YouTube, only changes when he picks (lib/yt/card.js).
 import { q, one } from "./db.js";
 import { channelFor } from "./pipeline.js";
 import { storeFor, VIDEO_TABLES, isRecordId, idFilter } from "./store.js";
+import { cardSlots, putOnCard } from "./card.js";
 import { sb, signPaths, supabaseReady } from "../supabase.js";
 
 export const CONCEPT_CREDITS = 22;      // vidIQ credits per thumbnail, read from vidIQ's tool description 2027-01-01
@@ -50,12 +52,13 @@ export async function conceptList(ws, recordId) {
     [t.table, recordId || null]);
   const [video] = recordId ? await sb("GET", `/rest/v1/${t.table}`, { query: { select: "id,render_image_path", ...idFilter(recordId) } }) : [];
   const clothes = video ? (await clothesFor(ws, video)).map(({ id, name, image }) => ({ id, name, image })) : [];
+  const card = video ? await cardSlots(t.table, recordId) : null;
   const live = j => (j.concepts || []).map((c, i) => ({ ...c, i })).filter(c => !c.discarded);
   const urls = await signThumbs(jobs.flatMap(j => live(j).map(c => c.path)).filter(Boolean));
   const paid = await one(`SELECT credits FROM yt_thumb_jobs WHERE size='yt' AND credits IS NOT NULL ORDER BY id DESC LIMIT 1`);   // what the last final really cost
-  return { credits_each: CONCEPT_CREDITS, final_credits: paid ? Number(paid.credits) : null, max: MAX, clothes, clothes_picked: !!video?.render_image_path, jobs: jobs.map(j => ({ id: j.id, record_id: j.record_id, title: j.video_title, count: j.count, note: j.note,
+  return { credits_each: CONCEPT_CREDITS, final_credits: paid ? Number(paid.credits) : null, max: MAX, card: card?.slots || null, clothes, clothes_picked: !!video?.render_image_path, jobs: jobs.map(j => ({ id: j.id, record_id: j.record_id, title: j.video_title, count: j.count, note: j.note,
     status: j.status, stage: j.stage, error: j.error, created_at: j.created_at,
-    concepts: live(j).map(c => ({ i: c.i, image: urls.get(c.path) || null, score: c.score ?? null, label: c.label || "", text: c.text || "", why: c.why || "" })) }))
+    concepts: live(j).map(c => ({ i: c.i, slot: card?.slotOf(c.path) ?? null, image: urls.get(c.path) || null, score: c.score ?? null, label: c.label || "", text: c.text || "", why: c.why || "" })) }))
     .filter(j => OPEN.includes(j.status) || j.status === "failed" || j.concepts.length) };
 }
 
@@ -152,5 +155,7 @@ export async function conceptsDone(id, b) {
   const error = concepts.length ? short || null : str(b.error || (lost.length ? `The picture was made but couldn't be saved. Its link: ${lost[0]}` : "No thumbnail came back"), 500);
   await q(`UPDATE yt_concept_jobs SET status=$1, concepts=$2::jsonb, error=$3, stage=NULL, updated_at=now() WHERE id=$4`,
     [concepts.length ? "done" : "failed", JSON.stringify(concepts), error, id]);
-  return { ok: true, saved: concepts.length };
+  const slots = [];
+  for (const c of concepts) slots.push((await putOnCard(j.video_table, j.record_id, c).catch(e => (console.error("card", e.message), null)))?.slot ?? null);
+  return { ok: true, saved: concepts.length, slots };
 }

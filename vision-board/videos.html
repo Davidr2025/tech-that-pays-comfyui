@@ -211,14 +211,16 @@ function draw() {
 // ---- moving cards ----
 let dragging = null;
 const RENDERING = 'Creation In Progress', START = 'Start Production';
-async function move(v, to) {
+async function move(v, to, skip) {
   if (!v || to === v.stage) return;
   if (to === RENDERING) return toast('A render sets this stage by itself. To start one, move the card to Start Production.');
   if (to === START) return startRender(v);
   const from = v.stage;
   v.stage = to; draw();
-  try { await post('/api/videos', { channel, id: v.id, from, to }); toast(`Moved to ${to}. Saved in Supabase.`, 3000); }
-  catch (err) { v.stage = from; draw(); toast(err.message, 8000); if (err.data?.stale) load(true); }
+  try { await post('/api/videos', { channel, id: v.id, from, to, no_thumbnail: skip }); toast(`Moved to ${to}. Saved in Supabase.`, 3000); }
+  catch (err) { v.stage = from; draw();
+    if (err.data?.code === 'no_thumbnail') { if (confirm(`${err.message}\n\nMove it to ${to} anyway? Press Cancel to pick a thumbnail on its card first.`)) move(v, to, true); return; }
+    toast(err.message, 8000); if (err.data?.stale) load(true); }
 }
 
 const pickWorkspace = list => list.find(w => /mortgage/i.test(`${w.name} ${w.niche || ''}`) === (channel === 'limitless-mortgages'));
@@ -325,17 +327,20 @@ async function startRender(v) {
     const showCost = () => { if (!d.open || !$('rGo')) return; const s = views.state(), c = money(s.cost ?? r.est.cost);
       $('rCost').textContent = `About ${c} on Runpod${s.multiview ? ' with multi-view' : ''}`;
       $('rGo').disabled = !s.ready; $('rGo').textContent = s.ready ? `Start ${s.multiview ? 'multi-view ' : ''}render (${c})` : 'Accept the angles first'; };
-    $('rGo').onclick = async () => {
+    const go = async skip => {
       const s = views.state(); if (!s.ready) return;
       $('rGo').disabled = true;
       try {
-        const done = await post(`/api/yt?r=/workspaces/${ws.id}/render/${id}`, { outfit_id: outfit.pick(), multiview: s.multiview, layout: s.layout });
+        const done = await post(`/api/yt?r=/workspaces/${ws.id}/render/${id}`, { outfit_id: outfit.pick(), multiview: s.multiview, layout: s.layout, no_thumbnail: skip });
         const helper = await post('/api/yt?r=/helper/wake').catch(() => ({}));
         d.close();
         toast(done.existing ? 'That video is already in the render queue.' : helper.awake ? 'Render queued. Your server starts it within a minute.' : 'Render queued, but your server didn\'t answer. It will start when the server is back.', 8000);
         load(true);
-      } catch (err) { $('rGo').disabled = false; toast(err.message, 9000); }
+      } catch (err) { $('rGo').disabled = false;
+        if (err.data?.code === 'no_thumbnail') { if (confirm(`${err.message}\n\nRender it anyway? Press Cancel to pick a thumbnail on its card first.`)) go(true); return; }
+        toast(err.message, 9000); }
     };
+    $('rGo').onclick = () => go();
   } catch (err) { stop(err.message); }
 }
 
@@ -348,11 +353,11 @@ const GROUPS = [
   ['Thumbnail', ['thumbnail_concept_1', 'thumbnail_concept_2', 'thumbnail_concept_3', 'thumbnail_expression', 'number_badge']],
   ['Production', ['script_word_count', 'render_command', 'render_cost_usd', 'airtable_record_id', 'updated_at']],
 ];
-const LABEL = { is_test: 'Test video', cta_offer: 'CTA offer', final_video_url: 'Finished video', youtube_url: 'YouTube', reel_url: 'Reel', script_doc_url: 'Script document', graphics_url: 'Graphics',
+const LABEL = { thumbnail_concept_1: 'Thumbnail 1 (YouTube)', thumbnail_concept_2: 'Thumbnail 2', thumbnail_concept_3: 'Thumbnail 3', is_test: 'Test video', cta_offer: 'CTA offer', final_video_url: 'Finished video', youtube_url: 'YouTube', reel_url: 'Reel', script_doc_url: 'Script document', graphics_url: 'Graphics',
   ab_test_suggestion: 'A/B test suggestion', vidiq_title_score: 'VidIQ title score', render_cost_usd: 'Render cost (USD)', airtable_record_id: 'Old Airtable id', updated_at: 'Last changed' };
 const label = k => LABEL[k] || (k[0].toUpperCase() + k.slice(1)).replace(/_/g, ' ');
 const link = s => esc(s).replace(/https?:\/\/(?:(?!&quot;|&lt;|&gt;|&#39;)[^\s)])+/g, u => `<a href="${u}" target="_blank" rel="noopener noreferrer">${u}</a>`);
-const show = (k, v) => k === 'date_added' ? esc(day(v)) : k === 'updated_at' ? esc(new Date(v).toLocaleString())
+const show = (k, v) => /^thumbnail_concept_\d$/.test(k) && /^https:/.test(v) ? `<a href="${esc(v)}" target="_blank" rel="noopener noreferrer">Open picture</a>` : k === 'date_added' ? esc(day(v)) : k === 'updated_at' ? esc(new Date(v).toLocaleString())
   : v === true ? 'Yes' : link(typeof v === 'object' ? JSON.stringify(v, null, 2) : v);
 const filled = v => v !== null && v !== undefined && v !== '' && v !== false;
 
