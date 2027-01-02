@@ -1,11 +1,11 @@
 // Create thumbnail (v1, 2027-01-02): David picks a video and how many concepts he wants (1 to 3); the VPS helper has Claude
-// design them and vidIQ draw them, from his real headshot. Nothing here spends money itself.
+// design them and vidIQ draw them, wearing the video's outfit, from his real photos. Nothing here spends money itself.
 //   - vidIQ charges per picture, so the count he picked is the most that can be ordered: the helper enforces it.
 //   - A run that stops halfway is never restarted by itself, because its pictures may already be paid for.
 //   - Concepts wait here (images copied to our storage) until he presses Make final or Discard. The card isn't changed.
 import { q, one } from "./db.js";
 import { channelFor } from "./pipeline.js";
-import { VIDEO_TABLES, isRecordId, idFilter } from "./store.js";
+import { storeFor, VIDEO_TABLES, isRecordId, idFilter } from "./store.js";
 import { sb, signPaths, supabaseReady } from "../supabase.js";
 
 export const CONCEPT_CREDITS = 22;      // vidIQ credits per thumbnail, read from vidIQ's tool description 2027-01-01
@@ -30,6 +30,17 @@ export async function signThumbs(paths, seconds = 6 * 3600) {
 const expire = () => q(`UPDATE yt_concept_jobs SET status='failed', error='It stopped before finishing. vidIQ credits may have been used, so it was not started again.', updated_at=now()
   WHERE status='working' AND updated_at < now() - interval '${STALE_MIN} minutes'`);
 
+/** The clothes he can wear in a thumbnail. First and default: this video's own outfit, or the channel's default outfit
+ *  (what the video will be rendered in) when none has been picked for it yet. */
+async function clothesFor(ws, row) {
+  const outfits = await (await storeFor(channelFor(ws).table)).outfits("16:9");
+  const list = outfits.filter(o => o.image_path).map(o => ({ id: o.id, name: o.name, image: o.image, path: o.image_path, main: o.default }));
+  const own = row.render_image_path;
+  let first = own ? list.find(o => o.path === own) : list.find(o => o.main) || list[0];
+  if (own && !first) first = { id: "video", name: "This video's outfit", image: (await signPaths([own])).get(own) || null, path: own };
+  return first ? [first, ...list.filter(o => o !== first)] : [];
+}
+
 /** Concept runs for this channel, or for one video. */
 export async function conceptList(ws, recordId) {
   await expire();
@@ -37,10 +48,12 @@ export async function conceptList(ws, recordId) {
   if (recordId && !isRecordId(recordId)) return { error: "Bad video id", status: 400 };
   const jobs = await q(`SELECT * FROM yt_concept_jobs WHERE video_table=$1 AND status <> 'discarded' AND ($2::text IS NULL OR record_id=$2) ORDER BY id DESC LIMIT 60`,
     [t.table, recordId || null]);
+  const [video] = recordId ? await sb("GET", `/rest/v1/${t.table}`, { query: { select: "id,render_image_path", ...idFilter(recordId) } }) : [];
+  const clothes = video ? (await clothesFor(ws, video)).map(({ id, name, image }) => ({ id, name, image })) : [];
   const live = j => (j.concepts || []).map((c, i) => ({ ...c, i })).filter(c => !c.discarded);
   const urls = await signThumbs(jobs.flatMap(j => live(j).map(c => c.path)).filter(Boolean));
   const paid = await one(`SELECT credits FROM yt_thumb_jobs WHERE size='yt' AND credits IS NOT NULL ORDER BY id DESC LIMIT 1`);   // what the last final really cost
-  return { credits_each: CONCEPT_CREDITS, final_credits: paid ? Number(paid.credits) : null, max: MAX, jobs: jobs.map(j => ({ id: j.id, record_id: j.record_id, title: j.video_title, count: j.count, note: j.note,
+  return { credits_each: CONCEPT_CREDITS, final_credits: paid ? Number(paid.credits) : null, max: MAX, clothes, clothes_picked: !!video?.render_image_path, jobs: jobs.map(j => ({ id: j.id, record_id: j.record_id, title: j.video_title, count: j.count, note: j.note,
     status: j.status, stage: j.stage, error: j.error, created_at: j.created_at,
     concepts: live(j).map(c => ({ i: c.i, image: urls.get(c.path) || null, score: c.score ?? null, label: c.label || "", text: c.text || "", why: c.why || "" })) }))
     .filter(j => OPEN.includes(j.status) || j.status === "failed" || j.concepts.length) };
@@ -59,14 +72,16 @@ export async function queueConcepts(ws, b) {
   if (!isRecordId(b.record_id)) return { error: "Pick a video", status: 400 };
   if (!Number.isInteger(count) || count < 1 || count > MAX) return { error: `Pick 1 to ${MAX} thumbnails`, status: 400 };
   await expire();
-  const [row] = await sb("GET", `/rest/v1/${t.table}`, { query: { select: "id,airtable_record_id,video_title,working_title,format", ...idFilter(b.record_id) } });
+  const [row] = await sb("GET", `/rest/v1/${t.table}`, { query: { select: "id,airtable_record_id,video_title,working_title,format,render_image_path", ...idFilter(b.record_id) } });
   if (!row) return { error: "That video is no longer in Supabase", status: 404 };
   if (row.format === "Shorts") return { error: "Thumbnails are for long-form videos", status: 400 };
   const title = row.video_title || row.working_title;
   if (!title) return { error: "Give this video a title first", status: 400 };
+  const clothes = await clothesFor(ws, row), wear = b.outfit_id ? clothes.find(o => o.id === b.outfit_id) : clothes[0];
+  if (b.outfit_id && !wear) return { error: "That outfit is gone. Pick another.", status: 400 };
   // one open run per video (unique index), so a double click can't pay twice
-  const r = await one(`INSERT INTO yt_concept_jobs(workspace_id, video_table, record_id, video_title, count, note) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING RETURNING id`,
-    [ws.id, t.table, row.airtable_record_id || row.id, title, count, String(b.note || "").trim().slice(0, 500) || null]);
+  const r = await one(`INSERT INTO yt_concept_jobs(workspace_id, video_table, record_id, video_title, count, note, outfit_path) VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT DO NOTHING RETURNING id`,
+    [ws.id, t.table, row.airtable_record_id || row.id, title, count, String(b.note || "").trim().slice(0, 500) || null, wear?.path || null]);
   return r ? { ok: true, id: r.id } : { error: "Thumbnails are already being made for this video", status: 409 };
 }
 
@@ -101,9 +116,11 @@ export async function nextConcepts() {
     sb("GET", "/rest/v1/avatars", { query: { select: "image_path", channel: `eq.${t.slug}`, purpose: "eq.thumbnail", limit: 1 } })]);
   const face_url = face?.image_path ? (await signPaths([face.image_path])).get(face.image_path) : null;
   if (!face_url) return stop("Your thumbnail headshot could not be opened, so nothing was made or charged");
+  const outfit_url = r.outfit_path ? (await signPaths([r.outfit_path])).get(r.outfit_path) : null;
+  if (r.outfit_path && !outfit_url) return stop("The outfit photo could not be opened, so nothing was made or charged");
   let s = row?.script_json; if (typeof s === "string") try { s = JSON.parse(s); } catch { s = null; }
   const script = (s?.segments || []).map(x => x.script || x.text || "").join("\n\n").slice(0, 7000);
-  return { job: { id: r.id, title: r.video_title, channel: t.name, brand: BRAND[t.slug], count: r.count, note: r.note, script, face_url,
+  return { job: { id: r.id, title: r.video_title, channel: t.name, brand: BRAND[t.slug], count: r.count, note: r.note, script, face_url, outfit_url,
     hook: row?.hook_category || null, angle: row?.differentiation_angle || null, keywords: row?.keywords || null } };
 }
 

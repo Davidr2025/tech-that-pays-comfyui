@@ -108,6 +108,7 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS yt_concept_jobs(id SERIAL PRIMARY KEY, workspace_id INT NOT NULL, video_table TEXT NOT NULL, record_id TEXT NOT NULL,
      video_title TEXT, count INT NOT NULL, note TEXT, status TEXT NOT NULL DEFAULT 'queued', stage TEXT, concepts JSONB NOT NULL DEFAULT '[]'::jsonb,
      error TEXT, created_at TIMESTAMPTZ DEFAULT now(), updated_at TIMESTAMPTZ DEFAULT now())`,
+  `ALTER TABLE yt_concept_jobs ADD COLUMN IF NOT EXISTS outfit_path TEXT`,   // the clothes he wears in it: the video's outfit unless he picks another
   `CREATE UNIQUE INDEX IF NOT EXISTS yt_concept_jobs_one_open ON yt_concept_jobs(video_table, record_id) WHERE status IN ('queued','working')`,
   // Tool balances (lib/yt/balances.js): last live reading, or a value recorded by hand / by an agent
   // Script compare (lib/yt/scripts.js): every script written for one pipeline card

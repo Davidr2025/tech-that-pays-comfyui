@@ -32,7 +32,8 @@ export function finalPrompt(size, expression) {
   const s = SIZES[size];
   return `Recreate this YouTube thumbnail concept as a finished, high-quality ${s.w}x${s.h} (16:9) image. ` +
     "Keep the same layout, text, colors and composition as the concept image. The person must be the man in the " +
-    "headshot reference: same face, identical facial features, skin tone and hair. " +
+    "headshot reference: same face, identical facial features, skin tone and hair. His clothes stay exactly as in the concept image, " +
+    "not those in the headshot. " +
     (expression ? `Expression and styling: ${expression}. ` : "") +
     "Sharp, clean, professional. Spell any text exactly as in the concept. No watermark.";
 }

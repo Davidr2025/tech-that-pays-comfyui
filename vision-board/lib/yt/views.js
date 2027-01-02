@@ -22,11 +22,13 @@ export const ANGLES = {
   close: { name: "Close-up", made: false },
   wide: { name: "Wide, at the desk", made: true },
   three_quarter: { name: "Side, looking away", made: true, away: true },
+  side_eyes: { name: "Side, looking at the camera", made: true },
 };
 export const LAYOUTS = [
   { id: "v2", name: "Version 2", about: "Front, side and close-up. No wide shot.", order: ["front", "three_quarter", "close", "three_quarter"] },
   { id: "v3", name: "Version 3", about: "All four angles, starting wide.", order: ["wide", "front", "close", "three_quarter"] },
   { id: "v4", name: "Version 4", about: "Wide, front and close-up. You always look at the camera.", order: ["wide", "front", "close", "front"] },
+  { id: "v5", name: "Version 5", about: "All four angles. You look at the camera from the side too.", order: ["wide", "front", "close", "side_eyes"] },
 ];
 export const DEFAULT_LAYOUT = "v3";    // what multi-view meant before there was a choice
 export const layoutById = id => LAYOUTS.find(l => l.id === id) || null;

@@ -20,6 +20,7 @@
   .ytp .ypmine{border:1px solid var(--pl);border-radius:10px;padding:11px;margin-top:10px} .ytp .ypgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;margin:9px 0}
   .ytp .ypacts{display:flex;gap:7px;flex-wrap:wrap;margin-top:7px;align-items:center} .ytp .ypm{color:var(--pm);font-size:12.5px} .ytp .yperr{color:var(--bad,var(--blocked))} .ytp .ypgood{color:var(--ok,var(--good));font-weight:600}
   .ytp button{font:inherit;font-size:13px;font-weight:600;padding:6px 11px;border:1px solid var(--pl);border-radius:8px;background:none;color:inherit;cursor:pointer} .ytp button.ypp{background:var(--pa);border-color:var(--pa);color:#fff} .ytp button:disabled{opacity:.5;cursor:default}
+  .ytp select{width:auto;max-width:100%;font:inherit;padding:6px 8px;border:1px solid var(--pl);border-radius:8px;background:transparent;color:inherit}
   .ytp button.ypon{outline:2px solid var(--pa);outline-offset:-1px} .ytp input.ypnote{width:100%;box-sizing:border-box;font:inherit;padding:8px 10px;border:1px solid var(--pl);border-radius:8px;background:transparent;color:inherit;margin:8px 0 2px}
   @media (max-width:520px){.ytp .ypstrip{grid-template-columns:repeat(2,minmax(0,1fr))}}`;
   document.head.append(css);
@@ -90,6 +91,7 @@
     let d = null, err = '', count = 1, timer = null;
     box.classList.add('ytp');
     box.innerHTML = `${o.record ? `<form><div class="ypacts" role="group" aria-label="How many thumbnails"><span>How many?</span>${[1, 2, 3].map(n => `<button type="button" data-n="${n}">${n}</button>`).join('')}</div>
+      <div class="ypacts" data-wear hidden><label>Clothes <select aria-label="Clothes in the thumbnail"></select></label><span class="yppic" style="width:112px"></span></div>
       <input class="ypnote" maxlength="500" placeholder="Optional: what you want, e.g. make me look surprised" aria-label="What you want in the thumbnail">
       <div class="ypacts"><button class="ypp" data-go></button><span class="ypm">Takes a few minutes. Your server does it, so you can close this window.</span></div></form>` : ''}<div data-list aria-live="polite"><div class="ypm">Loading…</div></div>`;
     const form = box.querySelector('form'), list = box.querySelector('[data-list]');
@@ -97,8 +99,13 @@
       form.querySelectorAll('[data-n]').forEach(b => { const on = +b.dataset.n === count; b.classList.toggle('ypon', on); b.setAttribute('aria-pressed', on); });
       const run = d?.jobs.some(j => OPEN(j.status)), b = form.querySelector('[data-go]');
       b.textContent = run ? 'Being made…' : `Create ${many(count, 'thumbnail')}${d ? ` (${count * d.credits_each} vidIQ credits)` : ''}`; b.disabled = run || !d; };
+    const wear = () => { const w = form?.querySelector('[data-wear]'); if (!w || !d?.clothes.length) return;   // filled once, so his pick survives a refresh
+      const sel = w.querySelector('select');
+      if (!sel.options.length) { sel.innerHTML = d.clothes.map((c, i) => `<option value="${esc(c.id)}">${i ? esc(c.name) : `${d.clothes_picked ? 'Same as the video' : 'Your default outfit'}: ${esc(c.name)}`}</option>`).join(''); sel.onchange = wear; w.hidden = false; }
+      const c = d.clothes.find(x => x.id === sel.value);
+      w.querySelector('.yppic').innerHTML = c?.image ? `<img src="${esc(c.image)}" alt="${esc(c.name)}">` : ''; };
     const draw = () => {
-      head();
+      head(); wear();
       if (!d) { list.innerHTML = `<div class="ypm yperr">${esc(err)}</div>`; return; }
       const finals = (d.finals || []).filter(j => j.status !== 'discarded');
       list.innerHTML = d.jobs.map(j => {
@@ -119,7 +126,7 @@
     };
     const started = async () => { Promise.resolve(o.wake?.()).then(load); await load(); };   // show it at once; waking the server can take a few seconds
     form?.addEventListener('submit', e => { e.preventDefault(); const b = form.querySelector('[data-go]'), note = form.querySelector('.ypnote');
-      busy(o, b, async () => { await o.api('POST', '/concepts', { record_id: o.record, count, note: note.value }); note.value = ''; await started(); }).then(head); });
+      busy(o, b, async () => { await o.api('POST', '/concepts', { record_id: o.record, count, note: note.value, outfit_id: form.querySelector('[data-wear] select').value || undefined }); note.value = ''; await started(); }).then(head); });
     box.addEventListener('click', e => {
       const b = e.target.closest('button[type=button]'); if (!b) return; const x = b.dataset;
       if (x.n) { count = +x.n; head(); }
