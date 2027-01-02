@@ -42,6 +42,12 @@ const pub = (j, urls) => j && ({ id: j.id, record_id: j.record_id, video_title: 
   size: j.size, size_label: SIZES[j.size]?.label || j.size, status: j.status, error: j.error, credits: j.credits,
   image_url: j.image_path ? urls.get(j.image_path) || null : null, created_at: j.created_at, updated_at: j.updated_at });
 
+/** concept_url -> vidIQ score, for concepts made on the dashboard. A final is redrawn by kie.ai and isn't scored itself. */
+async function conceptScores(table) {
+  const rows = await q(`SELECT c->>'path' AS path, c->>'score' AS score FROM yt_concept_jobs, jsonb_array_elements(concepts) c WHERE video_table=$1 AND c->>'score' IS NOT NULL`, [table]);
+  return new Map(rows.map(r => [`storage:${r.path}`, Number(r.score)]));
+}
+
 /** Everything the Thumbnails tab shows for this workspace's channel. */
 export async function thumbsBoard(ws) {
   const t = tableFor(ws);
@@ -61,18 +67,21 @@ export async function thumbsBoard(ws) {
         .filter(c => /^https:\/\//.test(c.url || ""))
     };
   });
+  const scores = await conceptScores(t.table);
+  for (const c of videos.flatMap(v => v.concepts)) if (c.score !== null) scores.set(c.url, c.score);
   return {
     channel: t.name, sizes: SIZES, videos,
-    jobs: jobs.map(j => pub(j, urls)),
+    jobs: jobs.map(j => ({ ...pub(j, urls), concept_score: scores.get(j.concept_url) ?? null })),
     last_credits: Object.fromEntries(lastAll.map(r => [r.size, Number(r.credits)]))
   };
 }
 
 /** One video's finals, for the Create thumbnail panel. */
 export async function finalsFor(ws, recordId) {
+  const scores = await conceptScores(tableFor(ws).table);
   const jobs = await q(`SELECT * FROM yt_thumb_jobs WHERE video_table=$1 AND record_id=$2 AND status <> 'discarded' ORDER BY id DESC LIMIT 12`, [tableFor(ws).table, recordId]);
   const urls = await sign(jobs.map(j => j.image_path).filter(Boolean));
-  return jobs.map(j => pub(j, urls));
+  return jobs.map(j => ({ ...pub(j, urls), concept_score: scores.get(j.concept_url) ?? null }));
 }
 
 /** Queue a final. The page has already shown David the price and he confirmed. */

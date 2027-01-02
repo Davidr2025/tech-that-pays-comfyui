@@ -20,12 +20,15 @@
   .ytp .ypmine{border:1px solid var(--pl);border-radius:10px;padding:11px;margin-top:10px} .ytp .ypgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;margin:9px 0}
   .ytp .ypacts{display:flex;gap:7px;flex-wrap:wrap;margin-top:7px;align-items:center} .ytp .ypm{color:var(--pm);font-size:12.5px} .ytp .yperr{color:var(--bad,var(--blocked))} .ytp .ypgood{color:var(--ok,var(--good));font-weight:600}
   .ytp button{font:inherit;font-size:13px;font-weight:600;padding:6px 11px;border:1px solid var(--pl);border-radius:8px;background:none;color:inherit;cursor:pointer} .ytp button.ypp{background:var(--pa);border-color:var(--pa);color:#fff} .ytp button:disabled{opacity:.5;cursor:default}
+  .ytp .ypshot{display:flex;flex-wrap:wrap;gap:12px;margin-top:10px} .ytp .ypshot+.ypshot{border-top:1px solid var(--pl);padding-top:12px} .ytp .ypside{display:flex;gap:12px;align-items:center;flex:1 1 300px;max-width:440px} .ytp .ypside .yppic{flex:1;min-width:0} .ytp .ypinfo{flex:1 1 170px;min-width:0}
+  .ytp .ypscore{flex:0 0 72px;text-align:center;font-size:12px;line-height:1.25;color:var(--pm)} .ytp .ypscore b{display:block;font-size:30px;line-height:1.1;color:var(--ink,inherit);font-variant-numeric:tabular-nums}
   .ytp select{width:auto;max-width:100%;font:inherit;padding:6px 8px;border:1px solid var(--pl);border-radius:8px;background:transparent;color:inherit}
   .ytp button.ypon{outline:2px solid var(--pa);outline-offset:-1px} .ytp input.ypnote{width:100%;box-sizing:border-box;font:inherit;padding:8px 10px;border:1px solid var(--pl);border-radius:8px;background:transparent;color:inherit;margin:8px 0 2px}
   @media (max-width:520px){.ytp .ypstrip{grid-template-columns:repeat(2,minmax(0,1fr))}}`;
   document.head.append(css);
 
   const pic = (src, alt, crop, text) => `<${src ? `a href="${esc(src)}" target="_blank" rel="noopener"` : 'span'} class="yppic${crop ? ' ypcrop' : ''}">${src ? `<img src="${esc(src)}" alt="${esc(alt)}" loading="lazy">` : `<span>${esc(text || 'No picture')}</span>`}</${src ? 'a' : 'span'}>`;
+  const score = (n, words) => `<div class="ypscore">${n !== null && n !== undefined ? `<b>${esc(n)}</b>${words}` : 'No vidIQ score'}</div>`;
   const busy = async (o, b, fn) => { b.disabled = true; try { await fn(); } catch (e) { o.toast(e.message, 8000); } finally { b.disabled = false; } };
 
   /** o: {api, toast, wake, est, on, layout, outfit, change}. Returns {state(), setOutfit(id)}; state().ready is false until the angles are accepted. */
@@ -112,10 +115,10 @@
         const top = o.record ? '' : `<b>${esc(j.title)}</b> `;
         if (OPEN(j.status)) return `<div class="ypmine">${top}<div class="ypm">${j.status === 'queued' ? (d.pc_online ? 'Starting…' : 'Waiting for your server') : `${esc(j.stage || 'Working')}…`}${j.status === 'queued' ? ` <button type="button" data-drop="${j.id}">Cancel</button>` : ''}</div></div>`;
         if (j.status === 'failed') return `<div class="ypmine">${top}<div class="yperr">${esc(j.error || 'It failed')}</div><div class="ypacts"><button type="button" data-drop="${j.id}">Remove</button></div></div>`;
-        return `<div class="ypmine">${top}${j.error ? `<div class="ypm">${esc(j.error)}</div>` : ''}<div class="ypgrid" style="margin:${top ? 9 : 0}px 0 0">${j.concepts.map(c => `<figure>${pic(c.image, c.label || 'Thumbnail concept', false, 'The picture could not be opened')}
-          <figcaption>${c.score !== null ? `<b>vidIQ score ${esc(c.score)}</b> · ` : ''}${esc(c.label || 'Concept')}</figcaption>${c.why ? `<div class="ypm">${esc(c.why)}</div>` : ''}
-          <div class="ypacts"><button type="button" class="ypp" data-final="${j.id}" data-i="${c.i}" data-rec="${esc(j.record_id)}">Make final (${d.final_credits ? `about ${d.final_credits} ` : ''}Kie credits)</button><button type="button" data-drop="${j.id}" data-i="${c.i}">Discard</button></div></figure>`).join('')}</div></div>`;
-      }).join('') + (finals.length ? `<div class="ypmine"><b>Finals</b><div class="ypgrid" style="margin-bottom:0">${finals.map(f => `<figure>${pic(f.image_url, 'Final thumbnail', false, OPEN(f.status) ? 'Making it…' : f.error || 'It failed')}<figcaption>${esc(f.size_label)}${f.image_url ? '. Click it to open, then save it.' : ''}</figcaption></figure>`).join('')}</div></div>` : '');
+        return `<div class="ypmine">${top}${j.error ? `<div class="ypm">${esc(j.error)}</div>` : ''}<div>${j.concepts.map(c => `<div class="ypshot"><div class="ypside">${pic(c.image, c.label || 'Thumbnail concept', false, 'The picture could not be opened')}${score(c.score, 'vidIQ score')}</div>
+          <div class="ypinfo"><b>${esc(c.label || 'Concept')}</b>${c.why ? `<div class="ypm">${esc(c.why)}</div>` : ''}
+          <div class="ypacts"><button type="button" class="ypp" data-final="${j.id}" data-i="${c.i}" data-rec="${esc(j.record_id)}">Make final (${d.final_credits ? `about ${d.final_credits} ` : ''}Kie credits)</button><button type="button" data-drop="${j.id}" data-i="${c.i}">Discard</button></div></div></div>`).join('')}</div></div>`;
+      }).join('') + (finals.length ? `<div class="ypmine"><b>Finals</b>${finals.map(f => `<div class="ypshot"><div class="ypside">${pic(f.image_url, 'Final thumbnail', false, OPEN(f.status) ? 'Making it…' : f.error || 'It failed')}${score(f.concept_score, 'vidIQ score of its concept')}</div><div class="ypinfo ypm">${esc(f.size_label)}${f.image_url ? '. Click it to open, then save it.' : ''}</div></div>`).join('')}</div>` : '');
       if (!o.record) box.closest('[data-concepts]')?.toggleAttribute('hidden', !d.jobs.length);
     };
     const load = async () => {

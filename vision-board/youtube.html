@@ -1437,7 +1437,7 @@ function thumbVideo(v) {
         <button class="btn" onclick="thumbMake('${esc(v.id)}',${c.n},'4k')" title="4K is for ads">4K for ads</button></div></div></div>`).join('')}</div></div>`;
 }
 function thumbJobCard(j) {
-  const head = `<b>${esc(j.video_title || 'Untitled')}</b><span class="note">${esc(j.size_label)}${j.credits !== null && j.credits !== undefined ? ` · ${esc(j.credits)} kie.ai credits` : ''}</span>`;
+  const head = `<b>${esc(j.video_title || 'Untitled')}</b><span class="note">${esc(j.size_label)}${j.credits !== null && j.credits !== undefined ? ` · ${esc(j.credits)} kie.ai credits` : ''}</span>${j.concept_score !== null && j.concept_score !== undefined ? `<span class="tscore" title="The score of the concept this was made from">vidIQ ${esc(j.concept_score)}</span>` : ''}`;
   if (TJ_OPEN(j)) return `<div class="ocard"><div class="ph"><div><div class="spin" style="margin:0 auto 6px"></div>${j.status === 'queued' ? (st.thumbs.pc_online ? 'Starting…' : 'Waiting: the helper on your server is offline') : 'Making it…'}</div></div><div class="b">${head}</div></div>`;
   if (j.status === 'failed') return `<div class="ocard"><div class="ph" style="color:var(--bad)">${esc(j.error || 'It failed')}</div><div class="b">${head}
       <div class="acts"><button class="btn" onclick="thumbDiscard(${j.id})">${ic('x')}Remove</button></div></div></div>`;
