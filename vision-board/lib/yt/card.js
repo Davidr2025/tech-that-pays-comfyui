@@ -147,6 +147,8 @@ export async function keepCard(table, row, { hold = false } = {}) {
 
 /** Every card in both channels, a few at a time. mode "hold" copies what is there now; "release" lets the held links be swapped. */
 export async function keepAll({ mode = null, limit = 5 } = {}) {
+  // a hold run keeps the helper's own pass away for 5 minutes, so it can't swap a link this run hasn't reached yet
+  if (mode === "hold") await q(`INSERT INTO yt_helper_seen(name, seen_at) VALUES('card-links', now()) ON CONFLICT(name) DO UPDATE SET seen_at=now()`);
   if (mode === "release") await q(`UPDATE yt_card_links SET state='ready' WHERE state='held'`);
   const known = new Map((await q(`SELECT url, state, checked_at > now() - interval '1 day' AS fresh FROM yt_card_links`)).map(r => [r.url, r]));
   const todo = url => { if (!/^https:\/\//.test(url || "")) return false; if (ownPath(url)) return endsSoon(url); const k = known.get(url); return !k || k.state === "ready" || k.state === "linked" || (k.state === "failed" && !k.fresh); };
